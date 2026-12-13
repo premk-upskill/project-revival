@@ -32,3 +32,4 @@ use the editor.
 - Auth: Lovable Cloud email/password; signed-in pages live under `src/routes/_authenticated/` (client-only gate redirects to /login). Why: session is in localStorage.
 - Profiles are created by a DB trigger on signup; credits/ratings/email are protected from client updates by a trigger. Why: wallet integrity.
 - Roles live only in `public.user_roles` checked via `has_role()`. Why: prevents privilege escalation.
+- Email links (signup confirmation) point to the published site via `src/lib/site-url.ts` and land on `/auth/callback`. Why: private preview URLs require a Lovable login.

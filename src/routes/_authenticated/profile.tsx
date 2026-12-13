@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, GraduationCap, Plus, Trash2, CheckCircle2, UserCheck } from "lucide-react";
+import { BookOpen, GraduationCap, Plus, Trash2, CheckCircle2, UserCheck, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +39,8 @@ function ProfilePage() {
 
   // Skill Addition State
   const [selectedSkillId, setSelectedSkillId] = useState("");
+  const [category, setCategory] = useState("all");
+  const [search, setSearch] = useState("");
   const [skillType, setSkillType] = useState<"teach" | "learn">("teach");
   const [proficiency, setProficiency] = useState<"beginner" | "intermediate" | "advanced">("intermediate");
 
@@ -53,6 +55,20 @@ function ProfilePage() {
     enabled: !!user,
   });
 
+  const categories = useMemo(() => {
+    const counts = new Map<string, number>();
+    masterSkills.forEach((s) => counts.set(s.category, (counts.get(s.category) ?? 0) + 1));
+    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [masterSkills]);
+
+  const filteredSkills = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return masterSkills.filter((s) =>
+      (category === "all" || s.category === category) &&
+      (!q || s.name.toLowerCase().includes(q)) &&
+      !userSkills.some((u) => u.skill_id === s.id && u.type === skillType));
+  }, [masterSkills, category, search, userSkills, skillType]);
+
   const addSkillMutation = useMutation({
     mutationFn: async () => {
       if (!user || !selectedSkillId) return;
@@ -66,6 +82,7 @@ function ProfilePage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["userSkills", user?.id] });
       setSelectedSkillId("");
+      setSearch("");
       toast.success("Skill added successfully!");
     },
     onError: (err: Error) => {
@@ -173,23 +190,41 @@ function ProfilePage() {
               <CardDescription>Choose a skill from our catalog and categorize it.</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid gap-3 sm:grid-cols-4">
-                <div className="sm:col-span-2">
-                  <label className="text-xs font-semibold text-muted-foreground">Select Skill</label>
-                  <Select value={selectedSkillId} onValueChange={setSelectedSkillId}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Choose skill..." />
-                    </SelectTrigger>
+              <div className="mb-4 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground">1. Category</label>
+                  <Select value={category} onValueChange={(v) => { setCategory(v); setSelectedSkillId(""); }}>
+                    <SelectTrigger aria-label="Category"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {masterSkills.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name} ({s.category})
-                        </SelectItem>
-                      ))}
+                      <SelectItem value="all">All categories ({masterSkills.length})</SelectItem>
+                      {categories.map(([c, n]) => <SelectItem key={c} value={c}>{c} ({n})</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground">2. Search</label>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input className="pl-9" aria-label="Search skills" placeholder="Search skills (e.g. React, Figma)..." value={search} onChange={(e) => setSearch(e.target.value)} />
+                  </div>
+                </div>
+              </div>
+              <label className="text-xs font-semibold text-muted-foreground">3. Pick a skill</label>
+              <div className="mb-4 mt-1 max-h-56 overflow-y-auto rounded-lg border border-border p-2">
+                {filteredSkills.length === 0 ? (
+                  <p className="p-3 text-center text-sm text-muted-foreground">No matching skills found in this category.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {filteredSkills.map((s) => (
+                      <button key={s.id} type="button" onClick={() => setSelectedSkillId(s.id)} aria-pressed={selectedSkillId === s.id}
+                        className={`rounded-full border px-3 py-1 text-sm transition ${selectedSkillId === s.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`}>
+                        {s.name}{category === "all" && <span className="ml-1 text-xs opacity-70">· {s.category}</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground">Type</label>
                   <Select value={skillType} onValueChange={(v) => setSkillType(v as "teach" | "learn")}>

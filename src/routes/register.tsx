@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { registerSchema } from "@/lib/auth-schemas";
 import { Field } from "@/components/auth/Field";
+import { authRedirectUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/register")({
   head: () => ({
@@ -39,7 +40,7 @@ function RegisterPage() {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: `${window.location.origin}/dashboard`, data: { full_name: fullName } },
+      options: { emailRedirectTo: authRedirectUrl(), data: { full_name: fullName } },
     });
     setBusy(false);
     if (error) {
