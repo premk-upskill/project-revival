@@ -1,5 +1,9 @@
 # TRADEOFF Roadmap
 
+## Current data setup
+- [x] Expand the live skills catalog across 19 categories, preserving existing skills.
+- [ ] Create fictional sign-in test accounts and populate their profiles and teaching/learning skills — waiting for user-controlled test email addresses for secure confirmation.
+
 ## Done
 - [x] Phase 1 Auth, Phase 2 Profiles/Skills, Phase 3 Matching, Phase 4 Requests
 
