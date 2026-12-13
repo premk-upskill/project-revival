@@ -2,7 +2,7 @@
 
 ## Current data setup
 - [x] Expand the live skills catalog across 19 categories, preserving existing skills.
-- [ ] Create fictional sign-in test accounts and populate their profiles and teaching/learning skills — waiting for user-controlled test email addresses for secure confirmation.
+- [x] Create 24 fictional sign-in test accounts and populate profiles, skills, exchanges, reviews, wallets, roles, and notifications with consistent synthetic data.
 
 ## Done
 - [x] Phase 1 Auth, Phase 2 Profiles/Skills, Phase 3 Matching, Phase 4 Requests
@@ -22,5 +22,3 @@
 - [ ] Two-account end-to-end check
 - [ ] Design-decisions page for viva (edge cases)
 
-## Blocked
-- Demo account: needs real signup + email confirmation (no login bypass)
