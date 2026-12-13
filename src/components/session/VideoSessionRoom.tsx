@@ -113,6 +113,7 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
   const isCaller = userId !== "" && userId === request.requester_id;
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const screenTrackRef = useRef<MediaStreamTrack | null>(null);
@@ -120,17 +121,19 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const videoSenderRef = useRef<RTCRtpSender | null>(null);
+  const audioSenderRef = useRef<RTCRtpSender | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
   const [elapsed, setElapsed] = useState(0);
   const [isAudioMuted, setIsAudioMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
-  const [hasMediaPermission, setHasMediaPermission] = useState(false);
+  const [hasCamera, setHasCamera] = useState(false);
+  const [hasMic, setHasMic] = useState(false);
   const [peerStatus, setPeerStatus] = useState<PeerStatus>("idle");
   const [realtimeReady, setRealtimeReady] = useState(false);
   const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
-  const [mediaMessage, setMediaMessage] = useState("Requesting camera and microphone access…");
+  const [mediaMessage, setMediaMessage] = useState("Checking camera and microphone…");
   const [activeTab, setActiveTab] = useState<"notes" | "chat">("notes");
   const [notes, setNotes] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -159,7 +162,6 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
   useEffect(() => {
     let mounted = true;
     let subscribed = false;
-    let offerStarted = false;
     let repliedReady = false;
     let signalQueue = Promise.resolve();
 
@@ -184,14 +186,12 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
     }
 
     async function startOffer(pc: RTCPeerConnection) {
-      if (!isCaller || offerStarted || pc.signalingState !== "stable") return;
-      offerStarted = true;
+      if (!isCaller || pc.signalingState !== "stable") return;
       try {
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         if (offer.sdp) await broadcastSignal({ type: "offer", sdp: { type: "offer", sdp: offer.sdp } });
       } catch (error) {
-        offerStarted = false;
         throw error;
       }
     }
@@ -258,9 +258,15 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
           }
           if (event.track.kind === "video") {
             setHasRemoteVideo(event.track.readyState === "live");
+            event.track.onmute = () => setHasRemoteVideo(false);
+            event.track.onunmute = () => setHasRemoteVideo(true);
             event.track.onended = () => setHasRemoteVideo(false);
+            if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStreamRef.current;
           }
-          if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStreamRef.current;
+          if (event.track.kind === "audio" && remoteAudioRef.current) {
+            remoteAudioRef.current.srcObject = remoteStreamRef.current;
+            void remoteAudioRef.current.play().catch(() => {});
+          }
         };
         pc.onicecandidate = (event) => {
           if (event.candidate) void broadcastSignal({ type: "candidate", candidate: event.candidate.toJSON() }).catch(() => {});
@@ -274,27 +280,46 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
           else setPeerStatus("connecting");
         };
 
-        try {
-          if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera and microphone unavailable");
-          const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-          if (!mounted) { stopTracks(stream); return; }
-          localStreamRef.current = stream;
-          setHasMediaPermission(true);
-          setMediaMessage("Your camera and microphone are ready.");
-          if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-          stream.getTracks().forEach((track) => {
-            const sender = pc.addTrack(track, stream);
-            if (track.kind === "video") videoSenderRef.current = sender;
-          });
-        } catch {
-          if (mounted) setMediaMessage("Camera or microphone access is unavailable. You can still connect and chat.");
-          const audio = pc.addTransceiver("audio", { direction: "sendrecv" });
-          const video = pc.addTransceiver("video", { direction: "sendrecv" });
-          videoSenderRef.current = video.sender;
-          void audio;
-        }
+        // Keep both media m-lines in the initial offer so later camera/mic activation
+        // can use replaceTrack without renegotiating the peer connection.
+        videoSenderRef.current = pc.addTransceiver("video", { direction: "sendrecv" }).sender;
+        audioSenderRef.current = pc.addTransceiver("audio", { direction: "sendrecv" }).sender;
 
-        if (!videoSenderRef.current) videoSenderRef.current = pc.addTransceiver("video", { direction: "sendrecv" }).sender;
+        let initialStream: MediaStream | null = null;
+        if (navigator.mediaDevices?.getUserMedia) {
+          try {
+            initialStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          } catch {
+            const tracks: MediaStreamTrack[] = [];
+            try {
+              const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true });
+              tracks.push(...audioOnly.getAudioTracks());
+            } catch { /* Continue with video if audio is unavailable. */ }
+            try {
+              const videoOnly = await navigator.mediaDevices.getUserMedia({ video: true });
+              tracks.push(...videoOnly.getVideoTracks());
+            } catch { /* Continue in notes/chat mode if video is unavailable. */ }
+            if (tracks.length) initialStream = new MediaStream(tracks);
+          }
+        }
+        if (!mounted) { stopTracks(initialStream); return; }
+        if (initialStream) {
+          localStreamRef.current = initialStream;
+          const cameraTrack = initialStream.getVideoTracks()[0];
+          const microphoneTrack = initialStream.getAudioTracks()[0];
+          setHasCamera(Boolean(cameraTrack));
+          setHasMic(Boolean(microphoneTrack));
+          if (cameraTrack) {
+            await videoSenderRef.current.replaceTrack(cameraTrack);
+            if (localVideoRef.current) localVideoRef.current.srcObject = initialStream;
+          }
+          if (microphoneTrack) await audioSenderRef.current.replaceTrack(microphoneTrack);
+          setMediaMessage(cameraTrack && microphoneTrack ? "Camera and microphone are ready." : cameraTrack ? "Camera is ready. Microphone is off." : "Microphone is ready. Camera is off.");
+        } else {
+          setHasCamera(false);
+          setHasMic(false);
+          setMediaMessage("Camera and microphone are off. Turn them on below or share your screen.");
+        }
         setPeerStatus("connecting");
         channel.subscribe((status) => {
           if (!mounted) return;
@@ -331,10 +356,29 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
     };
   }, [request.id, userId, partnerId, isCaller]);
 
-  function toggleAudio() {
+  async function toggleAudio() {
     const tracks = localStreamRef.current?.getAudioTracks() ?? [];
     if (tracks.length === 0) {
-      toast.info("Microphone is unavailable. You can continue without audio.");
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone access is unavailable");
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const track = stream.getAudioTracks()[0];
+        if (!track) throw new Error("No microphone was selected");
+        const localStream = localStreamRef.current ?? new MediaStream();
+        localStream.addTrack(track);
+        localStreamRef.current = localStream;
+        let sender = audioSenderRef.current;
+        if (!sender && peerConnectionRef.current) {
+          sender = peerConnectionRef.current.addTransceiver("audio", { direction: "sendrecv" }).sender;
+          audioSenderRef.current = sender;
+        }
+        await sender?.replaceTrack(track);
+        setHasMic(true);
+        setIsAudioMuted(false);
+        setMediaMessage("Microphone is ready.");
+      } catch {
+        toast.info("Could not access a microphone. Check browser permissions and try again.");
+      }
       return;
     }
     const nextMuted = !isAudioMuted;
@@ -342,10 +386,30 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
     setIsAudioMuted(nextMuted);
   }
 
-  function toggleVideo() {
+  async function toggleVideo() {
     const tracks = localStreamRef.current?.getVideoTracks() ?? [];
     if (tracks.length === 0) {
-      toast.info("Camera is unavailable. You can continue with your avatar.");
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access is unavailable");
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        const track = stream.getVideoTracks()[0];
+        if (!track) throw new Error("No camera was selected");
+        const localStream = localStreamRef.current ?? new MediaStream();
+        localStream.addTrack(track);
+        localStreamRef.current = localStream;
+        let sender = videoSenderRef.current;
+        if (!sender && peerConnectionRef.current) {
+          sender = peerConnectionRef.current.addTransceiver("video", { direction: "sendrecv" }).sender;
+          videoSenderRef.current = sender;
+        }
+        await sender?.replaceTrack(track);
+        if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
+        setHasCamera(true);
+        setIsVideoOff(false);
+        setMediaMessage("Camera is ready.");
+      } catch {
+        toast.info("Could not access a camera. Check browser permissions and try again.");
+      }
       return;
     }
     const nextVideoOff = !isVideoOff;
@@ -354,13 +418,12 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
   }
 
   async function toggleScreenShare() {
-    const cameraTrack = localStreamRef.current?.getVideoTracks()[0] ?? null;
     if (isScreenSharing) {
       if (screenTrackRef.current) screenTrackRef.current.onended = null;
       stopTracks(screenStreamRef.current);
       screenTrackRef.current = null;
       screenStreamRef.current = null;
-      await videoSenderRef.current?.replaceTrack(cameraTrack);
+      await videoSenderRef.current?.replaceTrack(localStreamRef.current?.getVideoTracks()[0] ?? null);
       if (localVideoRef.current) localVideoRef.current.srcObject = localStreamRef.current;
       setIsScreenSharing(false);
       return;
@@ -381,13 +444,18 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
 
       screenStreamRef.current = stream;
       screenTrackRef.current = track;
-      await videoSenderRef.current?.replaceTrack(track);
+      let sender = videoSenderRef.current;
+      if (!sender && peerConnectionRef.current) {
+        sender = peerConnectionRef.current.addTransceiver("video", { direction: "sendrecv" }).sender;
+        videoSenderRef.current = sender;
+      }
+      await sender?.replaceTrack(track);
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
       setIsScreenSharing(true);
       track.onended = () => {
         screenStreamRef.current = null;
         screenTrackRef.current = null;
-        void videoSenderRef.current?.replaceTrack(cameraTrack);
+        void videoSenderRef.current?.replaceTrack(localStreamRef.current?.getVideoTracks()[0] ?? null);
         if (localVideoRef.current) localVideoRef.current.srcObject = localStreamRef.current;
         setIsScreenSharing(false);
       };
@@ -475,15 +543,16 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
             </section>
 
             <section className="relative flex min-h-44 flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-[#080a10] p-4">
+              <audio ref={remoteAudioRef} autoPlay playsInline className="sr-only" aria-label={`${partnerName}'s audio`} />
               <video
                 ref={localVideoRef}
                 autoPlay
                 playsInline
                 muted
                 aria-label={isScreenSharing ? "Your shared screen preview" : "Your camera preview"}
-                className={`absolute inset-0 h-full w-full object-cover ${hasMediaPermission && (!isVideoOff || isScreenSharing) ? "block" : "hidden"}`}
+                className={`absolute inset-0 h-full w-full object-cover ${(isScreenSharing || (hasCamera && !isVideoOff)) ? "block" : "hidden"}`}
               />
-              {(!hasMediaPermission || (isVideoOff && !isScreenSharing)) && (
+              {(!isScreenSharing && (!hasCamera || isVideoOff)) && (
                 <div className="flex flex-col items-center text-center">
                   <Avatar className="h-20 w-20 border border-border bg-secondary text-2xl sm:h-24 sm:w-24">
                     <AvatarFallback className="bg-secondary text-foreground">You</AvatarFallback>
@@ -495,16 +564,16 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
                 <span>{isScreenSharing ? "Your screen" : "You"}</span>
                 {isAudioMuted && <MicOff className="h-3 w-3 text-red-300" />}
               </div>
-              {hasMediaPermission && <Badge variant="outline" className="absolute right-3 top-3 border-white/10 bg-black/50 text-white/80">Local preview</Badge>}
+              {(hasCamera || isScreenSharing) && <Badge variant="outline" className="absolute right-3 top-3 border-white/10 bg-black/50 text-white/80">{isScreenSharing ? "Screen sharing" : "Camera preview"}</Badge>}
             </section>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card/80 p-2.5 backdrop-blur sm:mt-4 sm:gap-3">
-            <Button variant={isAudioMuted ? "destructive" : "secondary"} size="icon" onClick={toggleAudio} aria-label={isAudioMuted ? "Unmute microphone" : "Mute microphone"} title={isAudioMuted ? "Unmute microphone" : "Mute microphone"}>
-              {isAudioMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            <Button variant={isAudioMuted ? "destructive" : "secondary"} size="icon" onClick={toggleAudio} aria-label={!hasMic || isAudioMuted ? "Turn microphone on" : "Mute microphone"} title={!hasMic || isAudioMuted ? "Turn microphone on" : "Mute microphone"}>
+              {!hasMic || isAudioMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </Button>
-            <Button variant={isVideoOff ? "destructive" : "secondary"} size="icon" onClick={toggleVideo} aria-label={isVideoOff ? "Turn camera on" : "Turn camera off"} title={isVideoOff ? "Turn camera on" : "Turn camera off"}>
-              {isVideoOff ? <VideoOff className="h-4 w-4" /> : <Video className="h-4 w-4" />}
+            <Button variant={isVideoOff && hasCamera ? "destructive" : "secondary"} size="icon" onClick={toggleVideo} aria-label={!hasCamera || isVideoOff ? "Turn camera on" : "Turn camera off"} title={!hasCamera || isVideoOff ? "Turn camera on" : "Turn camera off"}>
+              {!hasCamera || isVideoOff ? <VideoOff className="h-4 w-4" /> : <Video className="h-4 w-4" />}
             </Button>
             <Button variant={isScreenSharing ? "default" : "secondary"} size="icon" onClick={toggleScreenShare} aria-label={isScreenSharing ? "Stop sharing screen" : "Share screen"} title={isScreenSharing ? "Stop sharing screen" : "Share screen"}>
               <MonitorUp className="h-4 w-4" />
