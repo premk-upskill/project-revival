@@ -208,7 +208,7 @@ function MatchCard({ match }: { match: MatchedUser }) {
           <p className="truncate text-xs text-muted-foreground">{match.headline || "TRADEOFF Member"}</p>
           <div className="mt-1.5 flex items-center gap-3 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1 font-semibold text-foreground">
-              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+              <Star className="h-3.5 w-3.5 fill-sky-300 text-sky-300" />
               {match.ratingAvg.toFixed(1)} ({match.ratingCount})
             </span>
             <span>•</span>

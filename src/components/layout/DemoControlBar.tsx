@@ -15,9 +15,9 @@ export function DemoControlBar() {
   const changePersona = (id: PersonaId) => { switchDemoPersona(id); refresh((n) => n + 1); queryClient.invalidateQueries(); };
   const reset = () => { resetDemo(); refresh((n) => n + 1); queryClient.clear(); toast.success("Demo reset to its initial sample data."); };
   const exit = () => { localStorage.removeItem("tradeoff-demo-mode"); localStorage.removeItem("tradeoff-active-persona"); localStorage.removeItem("tradeoff-demo-data-v1"); queryClient.clear(); navigate({ to: "/login", replace: true }); };
-  return <section className="sticky top-0 z-50 border-b border-amber-300 bg-amber-50 text-amber-950 shadow-sm">
+  return <section className="sticky top-0 z-50 border-b border-sky-400/20 bg-sky-950/95 text-sky-100 shadow-sm backdrop-blur-xl">
     <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
-      <div className="flex flex-wrap items-center gap-2 text-xs"><span className="rounded-full bg-amber-200 px-2.5 py-1 font-bold">Demo Mode Active</span><span className="hidden sm:inline">Persona:</span>
+      <div className="flex flex-wrap items-center gap-2 text-xs"><span className="rounded-full bg-sky-400/15 px-2.5 py-1 font-bold text-sky-200">Demo Mode Active</span><span className="hidden sm:inline">Persona:</span>
         <div className="flex gap-1" role="group" aria-label="Switch demo persona">
           <Button size="sm" variant={active === "demo-learner" ? "default" : "outline"} className="h-7 px-2 text-xs" onClick={() => changePersona("demo-learner")}>Alex Morgan · Learner</Button>
           <Button size="sm" variant={active === "demo-teacher" ? "default" : "outline"} className="h-7 px-2 text-xs" onClick={() => changePersona("demo-teacher")}>Jamie Chen · Teacher</Button>

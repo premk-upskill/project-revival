@@ -63,7 +63,7 @@ export function CompleteReviewDialog({ open, onOpenChange, requestId, revieweeNa
                 >
                   <Star
                     className={`h-7 w-7 transition ${
-                      star <= rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground"
+                      star <= rating ? "fill-sky-300 text-sky-300" : "text-muted-foreground"
                     }`}
                   />
                 </button>

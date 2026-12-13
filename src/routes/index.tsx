@@ -43,7 +43,7 @@ function Landing() {
         <section className="relative isolate border-b border-border/70">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
             <div className="absolute -right-40 -top-44 h-[38rem] w-[38rem] rounded-full bg-[radial-gradient(circle,oklch(0.55_0.17_250_/_18%),transparent_68%)] blur-3xl motion-safe:animate-[ambient-drift_22s_ease-in-out_infinite] motion-reduce:animate-none" />
-            <div className="absolute left-[34%] top-28 h-[30rem] w-[30rem] rounded-full bg-[radial-gradient(circle,oklch(0.7_0.16_46_/_10%),transparent_68%)] blur-3xl" />
+            <div className="absolute left-[34%] top-28 h-[30rem] w-[30rem] rounded-full bg-[radial-gradient(circle,oklch(0.68_0.2_255_/_12%),transparent_68%)] blur-3xl" />
             <div className="absolute inset-0 bg-[linear-gradient(to_right,oklch(1_0_0_/_2%)_1px,transparent_1px),linear-gradient(to_bottom,oklch(1_0_0_/_2%)_1px,transparent_1px)] bg-[size:5rem_5rem] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]" />
           </div>
 
@@ -58,18 +58,18 @@ function Landing() {
                 <br />
                 <span className="text-foreground">real value.</span>
                 <br />
-                <span className="relative inline-block bg-gradient-to-r from-primary via-amber-200 to-sky-300 bg-clip-text pb-2 text-transparent">
+                <span className="relative inline-block bg-gradient-to-r from-primary via-sky-200 to-white bg-clip-text pb-2 text-transparent">
                   Zero cash
                   <br />
                   required.
-                  <span aria-hidden="true" className="absolute bottom-0 left-0 h-px w-full bg-gradient-to-r from-primary via-sky-300/80 to-transparent shadow-[0_0_12px_oklch(0.7_0.16_46_/_55%)]" />
+                  <span aria-hidden="true" className="absolute bottom-0 left-0 h-px w-full bg-gradient-to-r from-primary via-sky-200/80 to-transparent shadow-[0_0_12px_oklch(0.68_0.2_255_/_55%)]" />
                 </span>
               </h1>
               <p className="mt-7 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
                 Trade what you know for what you want to learn. When skills don’t line up, teach a session and earn credits instead.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Button asChild size="lg" className="h-12 rounded-md px-6 font-semibold shadow-[0_0_30px_oklch(0.7_0.16_46_/_15%)] transition-shadow hover:shadow-[0_0_34px_oklch(0.7_0.16_46_/_35%)]">
+                <Button asChild size="lg" className="h-12 rounded-md px-6 font-semibold shadow-[0_0_30px_oklch(0.68_0.2_255_/_15%)] transition-shadow hover:shadow-[0_0_34px_oklch(0.68_0.2_255_/_35%)]">
                   <Link to="/register">Start exchanging <ArrowRight className="ml-1 h-4 w-4" /></Link>
                 </Button>
                 <Button asChild size="lg" variant="outline" className="h-12 rounded-md border-white/10 bg-white/[0.035] px-6 font-mono text-xs tracking-wide text-foreground backdrop-blur-md hover:bg-white/[0.08] hover:text-foreground">
@@ -94,7 +94,7 @@ function Landing() {
                 <div className="flex w-max items-center gap-2.5 motion-safe:animate-[ticker-scroll_38s_linear_infinite] motion-reduce:animate-none">
                   {[...skillGroups.flatMap((group) => group.skills), ...skillGroups.flatMap((group) => group.skills)].map((skill, index) => (
                     <span key={`${skill}-${index}`} className="inline-flex items-center gap-2 rounded-sm border border-white/[0.07] bg-white/[0.025] px-3 py-1.5 text-xs text-muted-foreground">
-                      <span className={`h-1.5 w-1.5 rounded-full ${index % 3 === 0 ? "bg-primary" : index % 3 === 1 ? "bg-sky-400" : "bg-emerald-400"}`} />{skill}
+                    <span className={`h-1.5 w-1.5 rounded-full ${index % 3 === 0 ? "bg-primary" : index % 3 === 1 ? "bg-sky-300" : "bg-violet-300"}`} />{skill}
                     </span>
                   ))}
                 </div>
@@ -124,7 +124,7 @@ function Landing() {
                 <div className="mt-8 grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
                   <SkillExchangePerson initial="A" name="Aisha" offer="React foundations" need="Motion design" tint="blue" />
                   <div className="mx-auto grid h-9 w-9 place-items-center rounded-full border border-sky-400/20 bg-sky-400/10 text-sky-300"><ArrowLeftRight className="h-4 w-4" /></div>
-                  <SkillExchangePerson initial="R" name="Rohan" offer="Motion design" need="React foundations" tint="amber" />
+                  <SkillExchangePerson initial="R" name="Rohan" offer="Motion design" need="React foundations" tint="cyan" />
                 </div>
                 <div className="mt-5 flex items-center justify-between border-t border-white/[0.07] pt-4 text-xs">
                   <span className="inline-flex items-center gap-2 text-emerald-300"><Check className="h-3.5 w-3.5" />Reciprocal match</span>
@@ -134,7 +134,7 @@ function Landing() {
             </article>
 
             <article className="relative overflow-hidden rounded-xl border border-white/[0.07] bg-card/70 p-6 backdrop-blur-sm sm:p-8 lg:col-span-5">
-              <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 -right-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,oklch(0.7_0.16_46_/_13%),transparent_70%)] blur-2xl" />
+              <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 -right-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,oklch(0.68_0.2_255_/_15%),transparent_70%)] blur-2xl" />
               <div className="relative">
                 <div className="flex items-start justify-between gap-3">
                   <div><p className="font-mono text-[10px] tracking-[0.14em] text-muted-foreground">02 / TO CREDIT WALLET</p><h3 className="mt-3 font-display text-2xl font-semibold">Value carries forward.</h3></div>
@@ -157,7 +157,7 @@ function Landing() {
                   <p className="font-mono text-[10px] tracking-[0.14em] text-muted-foreground">03 / THE SKILL NETWORK</p>
                   <h3 className="mt-3 max-w-md font-display text-2xl font-semibold">Your next teacher is already out there.</h3>
                   <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">A growing peer network connects practical skills, creative craft, and the people ready to share them.</p>
-                  <Link to="/register" className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-amber-200">Bring your skills <MoveUpRight className="h-4 w-4" /></Link>
+                  <Link to="/register" className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-sky-200">Bring your skills <MoveUpRight className="h-4 w-4" /></Link>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-3">
                   {skillGroups.map((group) => (
@@ -201,7 +201,7 @@ function ExchangePreview() {
         </div>
         <div className="relative px-4 py-5 sm:px-6 sm:py-6">
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-80" viewBox="0 0 540 360" fill="none" preserveAspectRatio="none">
-            <defs><linearGradient id="flow" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#4087ff" stopOpacity="0"/><stop offset=".5" stopColor="#62b8ff"/><stop offset="1" stopColor="#e4a35d" stopOpacity="0"/></linearGradient></defs>
+            <defs><linearGradient id="flow" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#4087ff" stopOpacity="0"/><stop offset=".5" stopColor="#62b8ff"/><stop offset="1" stopColor="#d6dfff" stopOpacity="0"/></linearGradient></defs>
             <path d="M32 102C140 102 135 238 270 238S398 104 508 104" stroke="url(#flow)" strokeWidth="1" strokeDasharray="3 7" />
             <circle cx="270" cy="238" r="3" fill="#6bbaff" />
             <circle cx="270" cy="238" r="14" stroke="#6bbaff" strokeOpacity=".2" />
@@ -237,8 +237,8 @@ function LedgerPerson({ label, name, skill, avatar }: { label: string; name: str
   );
 }
 
-function SkillExchangePerson({ initial, name, offer, need, tint }: { initial: string; name: string; offer: string; need: string; tint: "blue" | "amber" }) {
-  const avatarStyle = tint === "blue" ? "border-sky-400/20 bg-sky-400/10 text-sky-200" : "border-primary/20 bg-primary/10 text-primary";
+function SkillExchangePerson({ initial, name, offer, need, tint }: { initial: string; name: string; offer: string; need: string; tint: "blue" | "cyan" }) {
+  const avatarStyle = tint === "blue" ? "border-sky-400/20 bg-sky-400/10 text-sky-200" : "border-violet-300/20 bg-violet-300/10 text-violet-200";
   return (
     <div className="rounded-lg border border-white/[0.07] bg-black/25 p-3.5">
       <div className="flex items-center gap-2.5"><span className={`grid h-8 w-8 place-items-center rounded-full border text-xs font-semibold ${avatarStyle}`}>{initial}</span><span className="text-xs font-semibold">{name}</span></div>

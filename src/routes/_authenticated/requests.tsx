@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/requests")({
 });
 
 const statusStyles: Record<ExchangeStatus, string> = {
-  pending: "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  pending: "border-violet-400/20 bg-violet-400/10 text-violet-200",
   accepted: "border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300",
   declined: "bg-muted text-muted-foreground",
   cancelled: "bg-muted text-muted-foreground",
