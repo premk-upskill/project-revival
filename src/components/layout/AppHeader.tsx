@@ -49,8 +49,8 @@ export function AppHeader() {
   const name = profile?.full_name || user?.email || "";
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-background/70 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+    <header className="sticky top-0 z-50 border-b border-border/70 bg-background/85 backdrop-blur-xl">
+      <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Logo to="/dashboard" />
           <span className="hidden border-l border-border pl-4 text-[10px] font-semibold tracking-[0.16em] text-muted-foreground lg:inline">CREDIT EXCHANGE</span>
@@ -107,7 +107,7 @@ export function AppHeader() {
               <DropdownMenuItem asChild><Link to="/profile"><UserIcon className="mr-2 h-4 w-4" />My Skills</Link></DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {isDemoMode() && <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2.5 py-1 text-xs font-semibold text-sky-200">Demo mode</span>}
+          {isDemoMode() && <span className="rounded-full border border-primary/20 bg-primary/8 px-2.5 py-1 text-xs font-semibold text-primary">Demo mode</span>}
           {/* Notification Bell Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger
