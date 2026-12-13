@@ -39,12 +39,12 @@ interface VideoSessionRoomProps {
 type ChatMessage = { sender: string; text: string; time: string };
 type PeerStatus = "idle" | "connecting" | "connected" | "disconnected" | "failed";
 type SignalPayload =
-  | { type: "ready"; senderId: string }
-  | { type: "offer" | "answer"; sdp: RTCSessionDescriptionInit; senderId: string }
+  | { type: "ping" | "bye"; senderId: string }
+  | { type: "description"; sdp: RTCSessionDescriptionInit; senderId: string }
   | { type: "candidate"; candidate: RTCIceCandidateInit; senderId: string };
 type OutboundSignal =
-  | { type: "ready" }
-  | { type: "offer" | "answer"; sdp: RTCSessionDescriptionInit }
+  | { type: "ping" | "bye" }
+  | { type: "description"; sdp: RTCSessionDescriptionInit }
   | { type: "candidate"; candidate: RTCIceCandidateInit };
 type ChatPayload = { senderId: string; senderName: string; text: string; time: string };
 
@@ -109,22 +109,35 @@ function diagnoseMediaError(error: unknown, device: "camera" | "microphone" | "s
   };
 }
 
+const configuredTurnUrls = (import.meta.env["VITE_TURN_URLS"] ?? "")
+  .split(",")
+  .map((url: string) => url.trim())
+  .filter(Boolean);
+const configuredTurnUsername = import.meta.env["VITE_TURN_USERNAME"];
+const configuredTurnCredential = import.meta.env["VITE_TURN_CREDENTIAL"];
+const TURN_ICE_SERVERS: RTCIceServer[] = configuredTurnUrls.length && configuredTurnUsername && configuredTurnCredential
+  ? [{ urls: configuredTurnUrls, username: configuredTurnUsername, credential: configuredTurnCredential }]
+  : [];
+
 const RTC_CONFIG: RTCConfiguration = {
   iceServers: [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun.cloudflare.com:3478" },
+    ...TURN_ICE_SERVERS,
   ],
+  iceCandidatePoolSize: 10,
 };
 
 function parseSignal(payload: unknown): SignalPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const signal = payload as Record<string, unknown>;
   if (typeof signal["senderId"] !== "string") return null;
-  if (signal["type"] === "ready") return { type: "ready", senderId: signal["senderId"] };
-  if ((signal["type"] === "offer" || signal["type"] === "answer") && signal["sdp"] && typeof signal["sdp"] === "object") {
+  if (signal["type"] === "ping" || signal["type"] === "bye") return { type: signal["type"], senderId: signal["senderId"] };
+  if (signal["type"] === "description" && signal["sdp"] && typeof signal["sdp"] === "object") {
     const sdp = signal["sdp"] as RTCSessionDescriptionInit;
-    if (typeof sdp.sdp === "string" && sdp.type === signal["type"]) {
-      return { type: signal["type"], sdp, senderId: signal["senderId"] };
+    if (typeof sdp.sdp === "string" && (sdp.type === "offer" || sdp.type === "answer")) {
+      return { type: "description", sdp, senderId: signal["senderId"] };
     }
   }
   if (signal["type"] === "candidate" && signal["candidate"] && typeof signal["candidate"] === "object") {
@@ -173,7 +186,7 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
   const skillName = request.skill?.name || "Skill session";
   const userId = currentUserId ?? "";
   const partnerId = isProvider ? request.requester_id : request.provider_id;
-  const isCaller = userId !== "" && userId === request.requester_id;
+  const isPolite = userId.localeCompare(partnerId) > 0;
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
@@ -186,6 +199,13 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
   const videoSenderRef = useRef<RTCRtpSender | null>(null);
   const audioSenderRef = useRef<RTCRtpSender | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+  const makingOfferRef = useRef(false);
+  const ignoreOfferRef = useRef(false);
+  const isSettingRemoteAnswerPendingRef = useRef(false);
+  const heartbeatRef = useRef<number | null>(null);
+  const sendSignalRef = useRef<(signal: OutboundSignal) => Promise<void>>(async () => {});
+  const negotiateRef = useRef<() => void>(() => {});
+  const wasConnectedRef = useRef(false);
 
   const [elapsed, setElapsed] = useState(0);
   const [isAudioMuted, setIsAudioMuted] = useState(false);
@@ -197,6 +217,7 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
   const [realtimeReady, setRealtimeReady] = useState(false);
   const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
   const [deviceWarning, setDeviceWarning] = useState<string | null>(null);
+  const [isInsecureOrigin, setIsInsecureOrigin] = useState(false);
   const [mediaMessage, setMediaMessage] = useState("Checking camera and microphone…");
   const [activeTab, setActiveTab] = useState<"notes" | "chat">("notes");
   const [notes, setNotes] = useState("");
@@ -207,15 +228,19 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
 
   useEffect(() => {
     const timer = window.setInterval(() => setElapsed((seconds) => seconds + 1), 1000);
+    const hostname = window.location.hostname;
+    setIsInsecureOrigin(!window.isSecureContext && hostname !== "localhost" && hostname !== "127.0.0.1");
     if (isEmbeddedIframe()) {
-      const diagnostic = diagnoseMediaError(new DOMException("Embedded preview detected", "SecurityError"), "camera");
-      setDeviceWarning(`${diagnostic.title}: ${diagnostic.description}`);
+      setDeviceWarning("Preview Frame Restrictions: Embedded preview frames often block camera and screen access. Open this room in a dedicated tab to use media devices.");
     }
     return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
     if (!isReviewOpen) return;
+    void sendSignalRef.current({ type: "bye" }).catch(() => {});
+    if (heartbeatRef.current !== null) window.clearInterval(heartbeatRef.current);
+    heartbeatRef.current = null;
     stopTracks(screenStreamRef.current);
     stopTracks(localStreamRef.current);
     screenStreamRef.current = null;
@@ -230,7 +255,7 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
   useEffect(() => {
     let mounted = true;
     let subscribed = false;
-    let repliedReady = false;
+    let lastIceRestartAt = 0;
     let signalQueue = Promise.resolve();
 
     if (!userId || !partnerId) {
@@ -247,22 +272,59 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
       const result = await channel.send({ type: "broadcast", event: "signal", payload: { ...signal, senderId: userId } });
       if (result !== "ok") throw new Error("Could not send session signal");
     }
+    sendSignalRef.current = broadcastSignal;
+
+    function stopHeartbeat() {
+      if (heartbeatRef.current !== null) window.clearInterval(heartbeatRef.current);
+      heartbeatRef.current = null;
+    }
+
+    function startHeartbeat() {
+      if (!subscribed) return;
+      stopHeartbeat();
+      const pc = peerConnectionRef.current;
+      if (pc?.connectionState !== "connected") void broadcastSignal({ type: "ping" }).catch(() => {});
+      heartbeatRef.current = window.setInterval(() => {
+        if (peerConnectionRef.current?.connectionState !== "connected") {
+          void broadcastSignal({ type: "ping" }).catch(() => {});
+        }
+      }, 2000);
+    }
+
+    function restartIce(pc: RTCPeerConnection) {
+      if (Date.now() - lastIceRestartAt < 5000) return;
+      lastIceRestartAt = Date.now();
+      setPeerStatus("connecting");
+      startHeartbeat();
+      try { pc.restartIce(); } catch (error) { console.warn("[WebRTC] ICE restart failed:", error); }
+    }
 
     async function flushCandidates(pc: RTCPeerConnection) {
       const pending = pendingCandidatesRef.current.splice(0);
-      for (const candidate of pending) await pc.addIceCandidate(candidate);
-    }
-
-    async function startOffer(pc: RTCPeerConnection) {
-      if (!isCaller || pc.signalingState !== "stable") return;
-      try {
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        if (offer.sdp) await broadcastSignal({ type: "offer", sdp: { type: "offer", sdp: offer.sdp } });
-      } catch (error) {
-        throw error;
+      for (const candidate of pending) {
+        try {
+          await pc.addIceCandidate(candidate);
+        } catch (error) {
+          console.warn("[WebRTC] Failed to add buffered ICE candidate:", error);
+        }
       }
     }
+
+    async function negotiate() {
+      const pc = peerConnectionRef.current;
+      if (!pc || !subscribed || makingOfferRef.current || pc.signalingState !== "stable") return;
+      makingOfferRef.current = true;
+      try {
+        await pc.setLocalDescription();
+        if (pc.localDescription) await broadcastSignal({ type: "description", sdp: pc.localDescription.toJSON() });
+      } catch (error) {
+        console.warn("[WebRTC] Negotiation failed:", error);
+        if (mounted) setPeerStatus("failed");
+      } finally {
+        makingOfferRef.current = false;
+      }
+    }
+    negotiateRef.current = () => { void negotiate(); };
 
     function queueSignal(payload: unknown) {
       const signal = parseSignal(payload);
@@ -270,30 +332,38 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
       signalQueue = signalQueue.then(async () => {
         const pc = peerConnectionRef.current;
         if (!pc || !mounted) return;
-        if (signal.type === "ready") {
-          if (!isCaller && subscribed && !repliedReady) {
-            repliedReady = true;
-            await broadcastSignal({ type: "ready" });
+        if (signal.type === "ping") {
+          if (!pc.remoteDescription && pc.signalingState === "stable") await negotiate();
+          return;
+        }
+        if (signal.type === "bye") {
+          pc.close();
+          setPeerStatus("disconnected");
+          return;
+        }
+        if (signal.type === "description") {
+          const readyForOffer = !makingOfferRef.current && (pc.signalingState === "stable" || isSettingRemoteAnswerPendingRef.current);
+          const offerCollision = signal.sdp.type === "offer" && !readyForOffer;
+          ignoreOfferRef.current = !isPolite && offerCollision;
+          if (ignoreOfferRef.current) return;
+
+          isSettingRemoteAnswerPendingRef.current = signal.sdp.type === "answer";
+          await pc.setRemoteDescription(signal.sdp);
+          isSettingRemoteAnswerPendingRef.current = false;
+          await flushCandidates(pc);
+          if (signal.sdp.type === "offer") {
+            await pc.setLocalDescription();
+            if (pc.localDescription) await broadcastSignal({ type: "description", sdp: pc.localDescription.toJSON() });
           }
-          if (isCaller) await startOffer(pc);
-          return;
-        }
-        if (signal.type === "offer" && !isCaller) {
-          await pc.setRemoteDescription(signal.sdp);
-          await flushCandidates(pc);
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          if (answer.sdp) await broadcastSignal({ type: "answer", sdp: { type: "answer", sdp: answer.sdp } });
-          return;
-        }
-        if (signal.type === "answer" && isCaller && pc.signalingState === "have-local-offer") {
-          await pc.setRemoteDescription(signal.sdp);
-          await flushCandidates(pc);
           return;
         }
         if (signal.type === "candidate") {
-          if (pc.remoteDescription) await pc.addIceCandidate(signal.candidate);
-          else pendingCandidatesRef.current.push(signal.candidate);
+          try {
+            if (pc.remoteDescription) await pc.addIceCandidate(signal.candidate);
+            else pendingCandidatesRef.current.push(signal.candidate);
+          } catch (error) {
+            if (!ignoreOfferRef.current) console.warn("[WebRTC] Ignored ICE candidate error:", error);
+          }
         }
       }).catch((error) => {
         console.error("Session signaling failed", error);
@@ -342,11 +412,36 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
         pc.onconnectionstatechange = () => {
           if (!mounted) return;
           const state = pc.connectionState;
-          if (state === "connected") setPeerStatus("connected");
-          else if (state === "failed") setPeerStatus("failed");
-          else if (state === "disconnected" || state === "closed") setPeerStatus("disconnected");
+          if (state === "connected") {
+            setPeerStatus("connected");
+            stopHeartbeat();
+            if (!wasConnectedRef.current) toast.success("Connected to your partner");
+            wasConnectedRef.current = true;
+          }
+          else if (state === "failed") {
+            setPeerStatus("failed");
+            if (TURN_ICE_SERVERS.length === 0) {
+              setDeviceWarning("No TURN relay is configured. Direct connections may fail across restrictive networks; configure valid TURN server URLs and credentials to enable relaying.");
+            }
+            restartIce(pc);
+          }
+          else if (state === "disconnected") {
+            setPeerStatus("disconnected");
+            startHeartbeat();
+          }
+          else if (state === "closed") setPeerStatus("disconnected");
           else setPeerStatus("connecting");
         };
+        pc.oniceconnectionstatechange = () => {
+          if (pc.iceConnectionState === "failed") {
+            console.warn("[WebRTC] ICE connection failed; restarting ICE.");
+            if (TURN_ICE_SERVERS.length === 0) {
+              setDeviceWarning("No TURN relay is configured. Direct connections may fail across restrictive networks; configure valid TURN server URLs and credentials to enable relaying.");
+            }
+            restartIce(pc);
+          }
+        };
+        pc.onnegotiationneeded = () => { void negotiate(); };
 
         // Keep both media m-lines in the initial offer so later camera/mic activation
         // can use replaceTrack without renegotiating the peer connection.
@@ -413,7 +508,8 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
           if (status === "SUBSCRIBED") {
             subscribed = true;
             setRealtimeReady(true);
-            void broadcastSignal({ type: "ready" }).catch(() => toast.error("Session signaling is unavailable."));
+            startHeartbeat();
+            void negotiate();
           } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
             setRealtimeReady(false);
             setPeerStatus("failed");
@@ -431,6 +527,8 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
     void connect();
     return () => {
       mounted = false;
+      void channel.send({ type: "broadcast", event: "signal", payload: { type: "bye", senderId: userId } }).catch(() => {});
+      stopHeartbeat();
       if (screenTrackRef.current) screenTrackRef.current.onended = null;
       stopTracks(screenStreamRef.current);
       stopTracks(localStreamRef.current);
@@ -440,8 +538,28 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
       void supabase.removeChannel(channel);
       if (localVideoRef.current) localVideoRef.current.srcObject = null;
       if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+      if (remoteAudioRef.current) remoteAudioRef.current.srcObject = null;
     };
-  }, [request.id, userId, partnerId, isCaller]);
+  }, [request.id, userId, partnerId, isPolite]);
+
+  function reconnect() {
+    const pc = peerConnectionRef.current;
+    if (!pc) {
+      toast.error("The session connection is not ready yet. Reload the room and try again.");
+      return;
+    }
+    pendingCandidatesRef.current = [];
+    try {
+      pc.restartIce();
+      setPeerStatus("connecting");
+      void sendSignalRef.current({ type: "ping" }).catch(() => {});
+      negotiateRef.current();
+    } catch (error) {
+      console.warn("[WebRTC] Manual reconnect failed:", error);
+      setPeerStatus("failed");
+      toast.error("Could not restart the connection. Please reload the room.");
+    }
+  }
 
   async function toggleAudio() {
     const tracks = localStreamRef.current?.getAudioTracks() ?? [];
@@ -619,6 +737,12 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
         <main className="flex min-h-0 flex-1 flex-col p-3 sm:p-5">
+          {isInsecureOrigin && (
+            <div role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-sm text-red-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+              <p><strong>Insecure connection detected.</strong> Browsers disable camera, microphone, and WebRTC on HTTP network addresses. Use <code>http://localhost:8080</code> for same-device testing or open the published HTTPS URL.</p>
+            </div>
+          )}
           {deviceWarning && (
             <div role="alert" className="mb-3 flex items-start justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
               <div className="flex items-start gap-2">
@@ -652,6 +776,9 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
                 <h2 className="mt-4 text-base font-semibold">{partnerName}</h2>
                 <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">{peerStatus === "connected" ? "Connected to your partner." : peerStatus === "failed" ? "Connection failed. Check your network and reload the room." : "Connecting to your partner…"}</p>
                 <Badge variant="outline" className="mt-3 gap-1.5 border-white/10 bg-white/[0.03] text-muted-foreground">{peerStatus === "connected" ? <Wifi className="h-3 w-3 text-emerald-400" /> : <WifiOff className="h-3 w-3" />}{peerStatus === "connected" ? "Partner connected" : peerStatus === "failed" ? "Connection unavailable" : "Connecting"}</Badge>
+                {(peerStatus === "failed" || (peerStatus !== "connected" && elapsed >= 15)) && (
+                  <Button type="button" size="sm" variant="outline" onClick={reconnect} className="mt-3">Reconnect</Button>
+                )}
               </div>
               <span className="absolute bottom-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white">{partnerName}</span>
             </section>
