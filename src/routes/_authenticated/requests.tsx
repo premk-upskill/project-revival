@@ -109,7 +109,7 @@ function RequestCard({ r, incoming }: { r: ExchangeRequest; incoming: boolean })
       {r.message && <p className="mt-3 rounded-lg bg-secondary/60 p-3 text-sm">{r.message}</p>}
 
       <div className="mt-4 flex justify-end gap-2">
-        {r.status === "accepted" && !incoming && (
+        {r.status === "accepted" && (
           <>
             <Button size="sm" onClick={() => setReviewOpen(true)}>Complete & review</Button>
             <CompleteReviewDialog

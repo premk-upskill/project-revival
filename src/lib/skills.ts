@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { DEMO_ID, isDemoMode, masterSkills, readDemo, writeDemo } from "@/lib/mock-data";
+import { isDemoMode, masterSkills, readDemo, writeDemo } from "@/lib/mock-data";
 
 export type MasterSkill = {
   id: string;

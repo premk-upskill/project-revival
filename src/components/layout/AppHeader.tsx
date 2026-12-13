@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useProfile } from "@/lib/auth";
 import { fetchMyNotifications, markNotificationAsRead } from "@/lib/notifications";
-import { isDemoMode, resetDemo } from "@/lib/mock-data";
+import { isDemoMode } from "@/lib/mock-data";
 
 function initials(name: string, email: string) {
   const src = name.trim() || email;
@@ -41,7 +41,7 @@ export function AppHeader() {
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
-    if (isDemoMode()) { localStorage.removeItem("tradeoff-demo-mode"); resetDemo(); }
+    if (isDemoMode()) { localStorage.removeItem("tradeoff-demo-mode"); localStorage.removeItem("tradeoff-active-persona"); localStorage.removeItem("tradeoff-demo-data-v1"); }
     else await supabase.auth.signOut();
     navigate({ to: "/login", replace: true });
   }
@@ -49,7 +49,7 @@ export function AppHeader() {
   const name = profile?.full_name || user?.email || "";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-card/90 backdrop-blur">
+    <header className="relative z-40 border-b border-border bg-card/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Logo to="/dashboard" />

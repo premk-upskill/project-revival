@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { demoProfiles, isDemoMode, readDemo } from "@/lib/mock-data";
+import { activeDemoPersona, demoProfiles, isDemoMode, readDemo } from "@/lib/mock-data";
 
 export interface MatchedUser {
   id: string;
@@ -35,15 +35,20 @@ interface RawUserSkill {
 
 export async function fetchMatchesForUser(currentUserId: string): Promise<MatchedUser[]> {
   if (isDemoMode()) {
-    const mine = readDemo().userSkills;
-    return demoProfiles().map((p, i) => {
-      const reciprocal = i === 0;
-      const teach = reciprocal ? "React" : "TypeScript";
-      const offer = "Graphic Design";
-      return { id: p.id, fullName: p.full_name, headline: p.headline, avatarUrl: null, ratingAvg: p.rating_avg, ratingCount: p.rating_count, toCredits: p.to_credits, availability: p.availability,
-        matchScore: reciprocal ? 96 : 78, isReciprocal: reciprocal, theyCanTeachYou: [teach], youCanTeachThem: reciprocal ? [offer] : [],
-        teachOptions: [{ id: reciprocal ? "skill-react" : "skill-typescript", name: teach }], offerOptions: mine.filter((s) => s.type === "teach").map((s) => ({ id: s.skill_id, name: s.skills.name })),
-        explanation: reciprocal ? `You can teach ${offer}, which ${p.full_name} wants to learn, and they can teach you ${teach}.` : `${p.full_name} can teach you ${teach} in exchange for TO Credits.` };
+    const mine = readDemo().userSkills; const me = activeDemoPersona();
+    return demoProfiles().filter((p) => p.id !== me).map((p) => {
+      const theirs = p.id === "demo-teacher" ? [{ id: "skill-react", name: "React" }, { id: "skill-typescript", name: "TypeScript" }] : [{ id: "skill-design", name: "Graphic Design" }];
+      const wanted = p.id === "demo-teacher" ? ["Spanish"] : ["React"];
+      const teachOptions = theirs.filter((s) => mine.some((m) => m.type === "learn" && m.skill_id === s.id));
+      const reciprocal = teachOptions.length > 0 && mine.some((m) => m.type === "teach" && wanted.includes(m.skills.name));
+      const offerOptions = mine.filter((s) => s.type === "teach" && wanted.includes(s.skills.name)).map((s) => ({ id: s.skill_id, name: s.skills.name }));
+      const theirTeach = teachOptions.length ? teachOptions : theirs;
+      const youTeach = offerOptions;
+      const names = (items: { name: string }[]) => items.map((s) => s.name);
+      return { id: p.id, fullName: p.full_name, headline: p.headline, avatarUrl: null, ratingAvg: p.rating_avg, ratingCount: p.rating_count, toCredits: p.to_credits,
+        availability: p.availability, matchScore: reciprocal ? 96 : 82, isReciprocal: reciprocal, theyCanTeachYou: names(theirTeach), youCanTeachThem: names(youTeach),
+        teachOptions: theirTeach, offerOptions: mine.filter((s) => s.type === "teach").map((s) => ({ id: s.skill_id, name: s.skills.name })),
+        explanation: reciprocal ? `You can teach ${youTeach[0].name}, which ${p.full_name} wants to learn, and they can teach you ${theirTeach[0].name}.` : `${p.full_name} can teach you ${theirTeach[0].name} in exchange for TO Credits.` };
     });
   }
   // 1. Fetch current user's skills

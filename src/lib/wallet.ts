@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { DEMO_ID, isDemoMode, readDemo, writeDemo } from "@/lib/mock-data";
+import { completeDemoExchange, isDemoMode, readDemo } from "@/lib/mock-data";
 
 export interface CreditTransaction {
   id: string;
@@ -23,7 +23,7 @@ export interface Review {
 }
 
 export async function fetchMyTransactions(): Promise<CreditTransaction[]> {
-  if (isDemoMode()) return readDemo().transactions;
+  if (isDemoMode()) { const state = readDemo(); return state.transactions.filter((t) => t.user_id === state.profile.id); }
   const { data, error } = await supabase
     .from("credit_transactions" as any)
     .select("*")
@@ -45,18 +45,7 @@ export async function submitReviewAndComplete(params: { requestId: string; ratin
   const err = validateRating(params.rating);
   if (err) throw new Error(err);
   if (isDemoMode()) {
-    const state = readDemo(); const request = state.requests.find((r) => r.id === params.requestId);
-    if (!request || request.status !== "accepted") throw new Error("Only accepted sessions can be completed");
-    request.status = "completed";
-    if (request.exchange_type === "credit") {
-      const amount = request.requester_id === DEMO_ID ? -1 : 1;
-      if (state.profile.to_credits + amount < 0) throw new Error("Not enough TO Credits");
-      state.profile.to_credits += amount;
-      state.transactions.unshift({ id: crypto.randomUUID(), user_id: DEMO_ID, amount, transaction_type: amount < 0 ? "session_spent" : "session_earned", reference_id: request.id, description: amount < 0 ? `Session: ${request.skill?.name}` : `Taught ${request.skill?.name}`, created_at: new Date().toISOString() });
-    }
-    state.profile.rating_count += 1;
-    state.profile.rating_avg = Number(((state.profile.rating_avg * (state.profile.rating_count - 1) + params.rating) / state.profile.rating_count).toFixed(2));
-    writeDemo(state); return;
+    completeDemoExchange(params.requestId, params.rating, params.comment); return;
   }
   const { error } = await supabase.rpc("complete_exchange", {
     _request_id: params.requestId,

@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { isDemoMode } from "@/lib/mock-data";
+import { activeDemoPersona, isDemoMode, markDemoNotificationRead, readDemo } from "@/lib/mock-data";
 
 export interface NotificationItem {
   id: string;
@@ -12,7 +12,7 @@ export interface NotificationItem {
 }
 
 export async function fetchMyNotifications(): Promise<NotificationItem[]> {
-  if (isDemoMode()) return [];
+  if (isDemoMode()) return readDemo().notifications.filter((n) => n.user_id === activeDemoPersona());
   const { data, error } = await supabase
     .from("notifications" as any)
     .select("*")
@@ -26,6 +26,6 @@ export async function fetchMyNotifications(): Promise<NotificationItem[]> {
 }
 
 export async function markNotificationAsRead(id: string) {
-  if (isDemoMode()) return;
+  if (isDemoMode()) { markDemoNotificationRead(id); return; }
   await supabase.from("notifications" as any).update({ read: true }).eq("id", id);
 }

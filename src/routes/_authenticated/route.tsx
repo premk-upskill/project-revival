@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { isDemoMode } from "@/lib/mock-data";
+import { DemoControlBar } from "@/components/layout/DemoControlBar";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/_authenticated")({
   },
   component: () => (
     <div className="flex min-h-screen flex-col">
+      <DemoControlBar />
       <AppHeader />
       <div className="flex-1"><Outlet /></div>
       <SiteFooter />

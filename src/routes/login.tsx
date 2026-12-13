@@ -8,7 +8,7 @@ import { Field } from "@/components/auth/Field";
 import { supabase } from "@/integrations/supabase/client";
 import { loginSchema } from "@/lib/auth-schemas";
 import { safeRedirect } from "@/lib/auth";
-import { resetDemo } from "@/lib/mock-data";
+import { resetDemo, switchDemoPersona, type PersonaId } from "@/lib/mock-data";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (s: Record<string, unknown>): { redirect?: string } =>
@@ -57,11 +57,13 @@ function LoginPage() {
   }
 
   // 1-Click Demo Account Login
-  async function handleDemoLogin() {
+  async function handleDemoLogin(personaId: PersonaId) {
     setDemoBusy(true);
     setErrors({});
     resetDemo();
+    switchDemoPersona(personaId);
     localStorage.setItem("tradeoff-demo-mode", "on");
+    window.dispatchEvent(new Event("tradeoff-demo-change"));
     setDemoBusy(false);
     toast.success("Demo mode is ready. Your data stays in this browser.");
     navigate({ to: "/dashboard", replace: true });
@@ -86,20 +88,14 @@ function LoginPage() {
           <p className="text-xs font-medium text-muted-foreground mb-2">
             Testing or College Viva Evaluation?
           </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full border-primary/30 text-primary hover:bg-primary hover:text-white transition font-medium"
-            disabled={busy || demoBusy}
-            onClick={handleDemoLogin}
-          >
-            {demoBusy ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="mr-2 h-4 w-4 text-primary" />
-            )}
-            ⚡ 1-Click Demo Login
-          </Button>
+          <div className="grid grid-cols-2 gap-2">
+            {([["demo-learner", "Alex Morgan", "Learner"], ["demo-teacher", "Jamie Chen", "Teacher"]] as [PersonaId, string, string][]).map(([id, name, role]) => (
+              <Button key={id} type="button" variant="outline" className="border-primary/30 text-primary hover:bg-primary hover:text-white transition font-medium" disabled={busy || demoBusy} onClick={() => handleDemoLogin(id)}>
+                {demoBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4 text-primary" />}
+                {name}<span className="ml-1 text-xs opacity-75">{role}</span>
+              </Button>
+            ))}
+          </div>
         </div>
 
         <div className="relative flex py-1 items-center">
