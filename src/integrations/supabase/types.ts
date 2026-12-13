@@ -365,6 +365,31 @@ export type Database = {
         Args: { _comment: string; _rating: number; _request_id: string }
         Returns: undefined
       }
+      get_member_profiles: {
+        Args: { _ids: string[] }
+        Returns: {
+          availability: string
+          avatar_url: string
+          full_name: string
+          headline: string
+          id: string
+          rating_avg: number
+          rating_count: number
+          to_credits: number
+        }[]
+      }
+      get_member_skills: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          proficiency: string
+          skill_category: string
+          skill_id: string
+          skill_name: string
+          type: string
+          user_id: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

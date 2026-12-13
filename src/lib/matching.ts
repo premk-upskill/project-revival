@@ -58,12 +58,13 @@ export async function fetchMatchesForUser(currentUserId: string): Promise<Matche
   const myLearnSkills = (mySkills as unknown as RawUserSkill[]).filter((s) => s.type === "learn");
 
   // 2. Fetch all other users' skills
-  const { data: otherSkillsData, error: otherError } = await supabase
-    .from("user_skills")
-    .select("id, user_id, type, proficiency, skills(id, name, category)")
-    .neq("user_id", currentUserId);
+  const { data: otherRows, error: otherError } = await supabase.rpc("get_member_skills");
 
-  if (otherError || !otherSkillsData) return [];
+  if (otherError || !otherRows) return [];
+  const otherSkillsData = otherRows.map((r) => ({
+    id: r.id, user_id: r.user_id, type: r.type, proficiency: r.proficiency,
+    skills: { id: r.skill_id, name: r.skill_name, category: r.skill_category },
+  }));
 
   // Group other users by user_id
   const otherUsersMap = new Map<string, { teach: RawUserSkill[]; learn: RawUserSkill[] }>();
@@ -80,10 +81,9 @@ export async function fetchMatchesForUser(currentUserId: string): Promise<Matche
   if (candidateUserIds.length === 0) return [];
 
   // 3. Fetch candidate profiles
-  const { data: profiles, error: pError } = await supabase
-    .from("profiles")
-    .select("*")
-    .in("id", candidateUserIds);
+  const { data: profiles, error: pError } = await supabase.rpc("get_member_profiles", {
+    _ids: candidateUserIds,
+  });
 
   if (pError || !profiles) return [];
 
