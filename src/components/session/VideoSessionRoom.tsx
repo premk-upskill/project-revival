@@ -257,6 +257,9 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
     let subscribed = false;
     let lastIceRestartAt = 0;
     let signalQueue = Promise.resolve();
+    const localVideoElement = localVideoRef.current;
+    const remoteVideoElement = remoteVideoRef.current;
+    const remoteAudioElement = remoteAudioRef.current;
 
     if (!userId || !partnerId) {
       setPeerStatus("failed");
@@ -536,9 +539,9 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
       peerConnectionRef.current = null;
       channelRef.current = null;
       void supabase.removeChannel(channel);
-      if (localVideoRef.current) localVideoRef.current.srcObject = null;
-      if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
-      if (remoteAudioRef.current) remoteAudioRef.current.srcObject = null;
+      if (localVideoElement) localVideoElement.srcObject = null;
+      if (remoteVideoElement) remoteVideoElement.srcObject = null;
+      if (remoteAudioElement) remoteAudioElement.srcObject = null;
     };
   }, [request.id, userId, partnerId, isPolite]);
 
