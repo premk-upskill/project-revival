@@ -152,11 +152,11 @@ function ProfilePage() {
           <CardContent>
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div>
-                <label className="text-xs font-semibold text-muted-foreground">Full Name</label>
+                <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Full Name</label>
                 <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required />
               </div>
               <div>
-                <label className="text-xs font-semibold text-muted-foreground">Headline</label>
+                <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Headline</label>
                 <Input
                   value={headline}
                   placeholder="e.g. Senior Frontend Dev & UI Enthusiast"
@@ -164,7 +164,7 @@ function ProfilePage() {
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-muted-foreground">Bio</label>
+                <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Bio</label>
                 <Textarea
                   rows={4}
                   value={bio}
@@ -192,7 +192,7 @@ function ProfilePage() {
             <CardContent>
               <div className="mb-4 grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="text-xs font-semibold text-muted-foreground">1. Category</label>
+                  <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">1. Category</label>
                   <Select value={category} onValueChange={(v) => { setCategory(v); setSelectedSkillId(""); }}>
                     <SelectTrigger aria-label="Category"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -202,14 +202,14 @@ function ProfilePage() {
                   </Select>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-muted-foreground">2. Search</label>
+                  <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">2. Search</label>
                   <div className="relative">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input className="pl-9" aria-label="Search skills" placeholder="Search skills (e.g. React, Figma)..." value={search} onChange={(e) => setSearch(e.target.value)} />
                   </div>
                 </div>
               </div>
-              <label className="text-xs font-semibold text-muted-foreground">3. Pick a skill</label>
+              <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">3. Pick a skill</label>
               <div className="mb-4 mt-1 max-h-56 overflow-y-auto rounded-lg border border-border p-2">
                 {filteredSkills.length === 0 ? (
                   <p className="p-3 text-center text-sm text-muted-foreground">No matching skills found in this category.</p>
@@ -226,7 +226,7 @@ function ProfilePage() {
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="text-xs font-semibold text-muted-foreground">Type</label>
+                  <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Type</label>
                   <Select value={skillType} onValueChange={(v) => setSkillType(v as "teach" | "learn")}>
                     <SelectTrigger>
                       <SelectValue />
@@ -239,7 +239,7 @@ function ProfilePage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-muted-foreground">Proficiency</label>
+                  <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Proficiency</label>
                   <Select value={proficiency} onValueChange={(v) => setProficiency(v as any)}>
                     <SelectTrigger>
                       <SelectValue />
@@ -285,8 +285,8 @@ function ProfilePage() {
                     >
                       <div>
                         <p className="text-sm font-semibold">{s.skills.name}</p>
-                        <Badge variant="outline" className="mt-1 text-[10px] capitalize">
-                          {s.proficiency}
+                        <Badge variant="outline" className="mt-1 gap-1.5 text-[10px] capitalize">
+                          <span className="flex gap-0.5" aria-label={`${s.proficiency} proficiency`}>{[0, 1, 2].map((dot) => <span key={dot} className={`h-1.5 w-1.5 rounded-full ${dot < (s.proficiency === "beginner" ? 1 : s.proficiency === "intermediate" ? 2 : 3) ? "bg-primary" : "bg-muted-foreground/25"}`} />)}</span>{s.proficiency}
                         </Badge>
                       </div>
                       <Button
@@ -323,8 +323,8 @@ function ProfilePage() {
                     >
                       <div>
                         <p className="text-sm font-semibold">{s.skills.name}</p>
-                        <Badge variant="secondary" className="mt-1 text-[10px] capitalize">
-                          Target: {s.proficiency}
+                        <Badge variant="secondary" className="mt-1 gap-1.5 text-[10px] capitalize">
+                          <span className="flex gap-0.5" aria-label={`${s.proficiency} target`}>{[0, 1, 2].map((dot) => <span key={dot} className={`h-1.5 w-1.5 rounded-full ${dot < (s.proficiency === "beginner" ? 1 : s.proficiency === "intermediate" ? 2 : 3) ? "bg-primary" : "bg-muted-foreground/25"}`} />)}</span>Target: {s.proficiency}
                         </Badge>
                       </div>
                       <Button

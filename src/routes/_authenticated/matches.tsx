@@ -35,6 +35,7 @@ function MatchesPage() {
   const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState<"all" | "reciprocal" | "credits">("all");
+  const [sortBy, setSortBy] = useState<"match" | "rating">("match");
 
   const { data: matches = [], isLoading, error } = useQuery({
     queryKey: ["matches", user?.id],
@@ -53,7 +54,7 @@ function MatchesPage() {
     if (filterType === "reciprocal") return m.isReciprocal;
     if (filterType === "credits") return !m.isReciprocal;
     return true;
-  });
+  }).sort((a, b) => sortBy === "rating" ? b.ratingAvg - a.ratingAvg : b.matchScore - a.matchScore);
 
   const reciprocalCount = matches.filter((m) => m.isReciprocal).length;
 
@@ -77,7 +78,7 @@ function MatchesPage() {
       </div>
 
       {/* Search & Tabs */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="sticky top-16 z-20 flex flex-col gap-4 rounded-xl border border-border/70 bg-background/90 p-3 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-md">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -88,7 +89,12 @@ function MatchesPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">Sort by
+          <select aria-label="Sort matches" value={sortBy} onChange={(e) => setSortBy(e.target.value as "match" | "rating")} className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground">
+            <option value="match">Best match</option><option value="rating">Rating</option>
+          </select>
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={filterType === "all" ? "default" : "outline"}
             size="sm"
@@ -206,7 +212,7 @@ function MatchCard({ match }: { match: MatchedUser }) {
               {match.ratingAvg.toFixed(1)} ({match.ratingCount})
             </span>
             <span>•</span>
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-emerald-700 dark:text-emerald-300">
               <Calendar className="h-3.5 w-3.5" />
               {match.availability}
             </span>

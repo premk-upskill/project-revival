@@ -36,7 +36,7 @@ function WalletPage() {
 
       {/* Credit Summary Card */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="border-primary/20 bg-primary/5 sm:col-span-2">
+        <Card className="overflow-hidden border-primary/25 bg-gradient-to-br from-primary/10 via-card to-card shadow-[var(--shadow-soft)] sm:col-span-2">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs uppercase font-semibold text-primary">
               Current Balance
@@ -46,8 +46,9 @@ function WalletPage() {
               {profile?.to_credits ?? 5} <span className="text-xl font-medium text-muted-foreground">TO Credits</span>
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            Earn credits by teaching skills to others. Spend credits to learn skills without a reciprocal swap.
+          <CardContent className="flex flex-wrap items-end justify-between gap-4 text-xs text-muted-foreground">
+            <p className="max-w-lg">Earn credits by teaching skills to others. Spend credits to learn skills without a reciprocal swap. One session costs or earns one credit.</p>
+            <p className="font-mono text-[11px]">Member · {profile?.id?.slice(0, 8) || "—"}</p>
           </CardContent>
         </Card>
 
@@ -91,7 +92,7 @@ function WalletPage() {
               {transactions.map((tx) => {
                 const isPositive = tx.amount > 0;
                 return (
-                  <div key={tx.id} className="flex items-center justify-between py-3.5">
+                  <div key={tx.id} className="flex items-center justify-between rounded-md px-2 py-3.5 transition-colors hover:bg-muted/50">
                     <div className="flex items-center gap-3">
                       <div
                         className={`flex h-9 w-9 items-center justify-center rounded-full ${
@@ -105,7 +106,7 @@ function WalletPage() {
                         )}
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-foreground">{tx.description}</p>
+                        <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-foreground">{tx.description}</p><Badge variant="outline" className="text-[10px] font-medium">{tx.transaction_type === "welcome_bonus" ? "Welcome bonus" : isPositive ? "Earned" : "Spent"}</Badge></div>
                         <p className="text-xs text-muted-foreground">
                           {new Date(tx.created_at).toLocaleDateString(undefined, {
                             month: "short",
@@ -117,7 +118,7 @@ function WalletPage() {
                         </p>
                       </div>
                     </div>
-                    <Badge variant={isPositive ? "default" : "secondary"} className="text-sm font-bold">
+                    <Badge variant="outline" className={`text-sm font-bold ${isPositive ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "text-muted-foreground"}`}>
                       {isPositive ? `+${tx.amount}` : tx.amount} TO
                     </Badge>
                   </div>

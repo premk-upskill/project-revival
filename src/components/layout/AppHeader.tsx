@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Coins, Inbox, LayoutDashboard, LogOut, User as UserIcon, Sparkles, Bell, Wallet } from "lucide-react";
+import { Coins, Inbox, LayoutDashboard, LogOut, User as UserIcon, Sparkles, Bell, Wallet, Menu } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -49,21 +49,22 @@ export function AppHeader() {
   const name = profile?.full_name || user?.email || "";
 
   return (
-    <header className="relative z-40 border-b border-border bg-card/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Logo to="/dashboard" />
-          <nav className="hidden items-center gap-1 sm:flex">
+          <span className="hidden border-l border-border pl-4 text-[10px] font-semibold tracking-[0.16em] text-muted-foreground lg:inline">CREDIT EXCHANGE</span>
+          <nav className="hidden items-center gap-1 md:flex">
             <Link
               to="/dashboard"
-              className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors"
               activeProps={{ className: "bg-secondary text-foreground font-semibold" }}
             >
               Dashboard
             </Link>
             <Link
               to="/matches"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition"
+              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors"
               activeProps={{ className: "bg-secondary text-foreground font-semibold" }}
             >
               <Sparkles className="h-3.5 w-3.5 text-primary" />
@@ -71,21 +72,21 @@ export function AppHeader() {
             </Link>
             <Link
               to="/requests"
-              className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors"
               activeProps={{ className: "bg-secondary text-foreground font-semibold" }}
             >
               Requests
             </Link>
             <Link
               to="/wallet"
-              className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors"
               activeProps={{ className: "bg-secondary text-foreground font-semibold" }}
             >
               Wallet
             </Link>
             <Link
               to="/profile"
-              className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors"
               activeProps={{ className: "bg-secondary text-foreground font-semibold" }}
             >
               My Skills
@@ -94,6 +95,18 @@ export function AppHeader() {
         </div>
 
         <div className="flex items-center gap-3">
+          <DropdownMenu>
+            <DropdownMenuTrigger className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground md:hidden" aria-label="Open navigation">
+              <Menu className="h-5 w-5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-52">
+              <DropdownMenuItem asChild><Link to="/dashboard"><LayoutDashboard className="mr-2 h-4 w-4" />Dashboard</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/matches"><Sparkles className="mr-2 h-4 w-4" />Find Matches</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/requests"><Inbox className="mr-2 h-4 w-4" />Requests</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/wallet"><Wallet className="mr-2 h-4 w-4" />Wallet</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/profile"><UserIcon className="mr-2 h-4 w-4" />My Skills</Link></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {isDemoMode() && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">Demo mode</span>}
           {/* Notification Bell Dropdown */}
           <DropdownMenu>
@@ -141,7 +154,7 @@ export function AppHeader() {
             <Link
               to="/wallet"
               className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 text-sm font-semibold text-accent-foreground hover:opacity-90 transition"
-              title="View TO Wallet"
+              title={`${profile?.to_credits ?? 0} TO credits available · View wallet`}
             >
               <Coins className="h-4 w-4" />
               {profile?.to_credits ?? 0}

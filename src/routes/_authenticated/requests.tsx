@@ -21,16 +21,16 @@ export const Route = createFileRoute("/_authenticated/requests")({
 });
 
 const statusStyles: Record<ExchangeStatus, string> = {
-  pending: "bg-primary-soft text-accent-foreground",
-  accepted: "bg-success/15 text-success",
+  pending: "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  accepted: "border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300",
   declined: "bg-muted text-muted-foreground",
   cancelled: "bg-muted text-muted-foreground",
-  completed: "bg-secondary text-foreground",
+  completed: "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
 };
 
 function RequestsPage() {
   const { user } = useAuth();
-  const [tab, setTab] = useState<"incoming" | "outgoing">("incoming");
+  const [tab, setTab] = useState<"all" | "incoming" | "outgoing" | "active" | "completed">("incoming");
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["requests", user?.id],
     queryFn: fetchMyRequests,
@@ -39,8 +39,14 @@ function RequestsPage() {
 
   const incoming = data.filter((r) => r.provider_id === user?.id);
   const outgoing = data.filter((r) => r.requester_id === user?.id);
-  const list = tab === "incoming" ? incoming : outgoing;
-  const pendingIn = incoming.filter((r) => r.status === "pending").length;
+  const list = data.filter((r) => {
+    if (tab === "incoming") return r.provider_id === user?.id;
+    if (tab === "outgoing") return r.requester_id === user?.id;
+    if (tab === "active") return r.status === "accepted";
+    if (tab === "completed") return r.status === "completed";
+    return true;
+  });
+  const tabs = [["all", "All", data.length], ["incoming", "Incoming", incoming.length], ["outgoing", "Outgoing", outgoing.length], ["active", "Active", data.filter((r) => r.status === "accepted").length], ["completed", "Completed", data.filter((r) => r.status === "completed").length]] as const;
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
@@ -49,27 +55,26 @@ function RequestsPage() {
         <p className="mt-1 text-sm text-muted-foreground">Accept, decline or cancel skill exchanges.</p>
       </div>
 
-      <div className="flex gap-2">
-        <Button variant={tab === "incoming" ? "default" : "outline"} size="sm" onClick={() => setTab("incoming")} className="gap-1.5">
-          <Inbox className="h-3.5 w-3.5" /> Incoming ({incoming.length}){pendingIn > 0 && ` · ${pendingIn} new`}
-        </Button>
-        <Button variant={tab === "outgoing" ? "default" : "outline"} size="sm" onClick={() => setTab("outgoing")} className="gap-1.5">
-          <Send className="h-3.5 w-3.5" /> Sent ({outgoing.length})
-        </Button>
+      <div className="flex flex-wrap gap-2">
+        {tabs.map(([key, label, count]) => (
+          <Button key={key} variant={tab === key ? "default" : "outline"} size="sm" onClick={() => setTab(key)} className="gap-1.5">
+            {key === "incoming" ? <Inbox className="h-3.5 w-3.5" /> : key === "outgoing" ? <Send className="h-3.5 w-3.5" /> : null}
+            {label}<Badge variant="secondary" className="ml-1 px-1.5 py-0">{count}</Badge>
+          </Button>
+        ))}
       </div>
-
       {error && <p className="text-sm text-destructive">Could not load requests: {(error as Error).message}</p>}
       {isLoading && <Skeleton className="h-32 w-full rounded-2xl" />}
 
       {!isLoading && list.length === 0 && (
         <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
-          <p className="font-semibold">No {tab === "incoming" ? "incoming" : "sent"} requests yet</p>
+          <p className="font-semibold">No {tab === "all" ? "exchange" : tab} requests yet</p>
           <Button className="mt-4" size="sm" asChild><Link to="/matches">Find matches</Link></Button>
         </div>
       )}
 
       <div className="space-y-4">
-        {list.map((r) => <RequestCard key={r.id} r={r} incoming={tab === "incoming"} />)}
+        {list.map((r) => <RequestCard key={r.id} r={r} incoming={r.provider_id === user?.id} />)}
       </div>
     </main>
   );
