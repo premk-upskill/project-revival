@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  AlertTriangle,
   Check,
   Clock,
   Copy,
   FileText,
+  ExternalLink,
   MessageSquare,
   Mic,
   MicOff,
@@ -45,6 +47,67 @@ type OutboundSignal =
   | { type: "offer" | "answer"; sdp: RTCSessionDescriptionInit }
   | { type: "candidate"; candidate: RTCIceCandidateInit };
 type ChatPayload = { senderId: string; senderName: string; text: string; time: string };
+
+interface DiagnosticResult {
+  title: string;
+  description: string;
+  action?: "open_tab" | "check_permissions" | "close_other_apps";
+}
+
+function isEmbeddedIframe() {
+  try {
+    return typeof window !== "undefined" && window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+function diagnoseMediaError(error: unknown, device: "camera" | "microphone" | "screen"): DiagnosticResult {
+  console.warn(`[VideoSessionRoom] ${device} acquisition failed:`, error);
+  const errorName = (typeof DOMException !== "undefined" && error instanceof DOMException)
+    ? error.name
+    : (error as { name?: string } | null)?.name ?? "";
+  const deviceLabel = device === "camera" ? "Camera" : device === "microphone" ? "Microphone" : "Screen";
+
+  if (isEmbeddedIframe()) {
+    return {
+      title: "Preview Frame Restrictions",
+      description: "Embedded preview frames often block camera and screen access. Open this room in a dedicated tab to use media devices.",
+      action: "open_tab",
+    };
+  }
+  if (errorName === "NotAllowedError" || errorName === "PermissionDeniedError") {
+    if (device === "screen") return { title: "Screen Share Cancelled", description: "Screen selection was cancelled or permission was denied in your browser." };
+    return {
+      title: `${deviceLabel} Permission Denied`,
+      description: "Access was blocked. Use the permissions control in your browser’s address bar to allow access, then try again.",
+      action: "check_permissions",
+    };
+  }
+  if (errorName === "NotReadableError" || errorName === "TrackStartError") {
+    return {
+      title: `${deviceLabel} In Use`,
+      description: `Another app or browser tab may already be using this ${device === "screen" ? "display" : "device"}. Close it and try again.`,
+      action: "close_other_apps",
+    };
+  }
+  if (errorName === "NotFoundError" || errorName === "DevicesNotFoundError") {
+    return {
+      title: device === "screen" ? "No Screen Available" : `No ${deviceLabel} Found`,
+      description: device === "camera" ? "Your system did not detect a connected webcam." : device === "microphone" ? "Your system did not detect an audio input device." : "Your browser did not detect a screen that can be shared.",
+    };
+  }
+  if (errorName === "SecurityError") {
+    return { title: "Security Policy Block", description: "Media capture is blocked by the browser security policy. Open the room in a dedicated tab and check browser permissions.", action: "open_tab" };
+  }
+  if (errorName === "OverconstrainedError") {
+    return { title: "Device Constraint Error", description: `The requested ${device} settings are not supported by your device.` };
+  }
+  return {
+    title: `Could Not Access ${deviceLabel}`,
+    description: error instanceof Error && error.message ? error.message : "Check your browser and system permissions, then try again.",
+  };
+}
 
 const RTC_CONFIG: RTCConfiguration = {
   iceServers: [
@@ -133,6 +196,7 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
   const [peerStatus, setPeerStatus] = useState<PeerStatus>("idle");
   const [realtimeReady, setRealtimeReady] = useState(false);
   const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
+  const [deviceWarning, setDeviceWarning] = useState<string | null>(null);
   const [mediaMessage, setMediaMessage] = useState("Checking camera and microphone…");
   const [activeTab, setActiveTab] = useState<"notes" | "chat">("notes");
   const [notes, setNotes] = useState("");
@@ -143,6 +207,10 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
 
   useEffect(() => {
     const timer = window.setInterval(() => setElapsed((seconds) => seconds + 1), 1000);
+    if (isEmbeddedIframe()) {
+      const diagnostic = diagnoseMediaError(new DOMException("Embedded preview detected", "SecurityError"), "camera");
+      setDeviceWarning(`${diagnostic.title}: ${diagnostic.description}`);
+    }
     return () => window.clearInterval(timer);
   }, []);
 
@@ -286,21 +354,29 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
         audioSenderRef.current = pc.addTransceiver("audio", { direction: "sendrecv" }).sender;
 
         let initialStream: MediaStream | null = null;
+        let combinedError: unknown;
+        let microphoneError: unknown;
+        let cameraError: unknown;
         if (navigator.mediaDevices?.getUserMedia) {
           try {
             initialStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-          } catch {
+          } catch (error) {
+            combinedError = error;
             const tracks: MediaStreamTrack[] = [];
             try {
               const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true });
               tracks.push(...audioOnly.getAudioTracks());
-            } catch { /* Continue with video if audio is unavailable. */ }
+            } catch (error) { microphoneError = error; }
             try {
               const videoOnly = await navigator.mediaDevices.getUserMedia({ video: true });
               tracks.push(...videoOnly.getVideoTracks());
-            } catch { /* Continue in notes/chat mode if video is unavailable. */ }
+            } catch (error) { cameraError = error; }
             if (tracks.length) initialStream = new MediaStream(tracks);
           }
+        } else {
+          combinedError = new DOMException("Media devices unavailable", "SecurityError");
+          microphoneError = combinedError;
+          cameraError = combinedError;
         }
         if (!mounted) { stopTracks(initialStream); return; }
         if (initialStream) {
@@ -309,6 +385,14 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
           const microphoneTrack = initialStream.getAudioTracks()[0];
           setHasCamera(Boolean(cameraTrack));
           setHasMic(Boolean(microphoneTrack));
+          if (!cameraTrack && cameraError) {
+            const diagnostic = diagnoseMediaError(cameraError, "camera");
+            setDeviceWarning(`${diagnostic.title}: ${diagnostic.description}`);
+          }
+          if (!microphoneTrack && microphoneError) {
+            const diagnostic = diagnoseMediaError(microphoneError, "microphone");
+            setDeviceWarning((current) => current ? `${current} ${diagnostic.title}: ${diagnostic.description}` : `${diagnostic.title}: ${diagnostic.description}`);
+          }
           if (cameraTrack) {
             await videoSenderRef.current.replaceTrack(cameraTrack);
             if (localVideoRef.current) localVideoRef.current.srcObject = initialStream;
@@ -319,6 +403,9 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
           setHasCamera(false);
           setHasMic(false);
           setMediaMessage("Camera and microphone are off. Turn them on below or share your screen.");
+          const cameraDiagnostic = diagnoseMediaError(cameraError ?? combinedError, "camera");
+          const microphoneDiagnostic = diagnoseMediaError(microphoneError ?? combinedError, "microphone");
+          setDeviceWarning(`${cameraDiagnostic.title}: ${cameraDiagnostic.description} ${microphoneDiagnostic.title}: ${microphoneDiagnostic.description}`);
         }
         setPeerStatus("connecting");
         channel.subscribe((status) => {
@@ -360,10 +447,10 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
     const tracks = localStreamRef.current?.getAudioTracks() ?? [];
     if (tracks.length === 0) {
       try {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone access is unavailable");
+        if (!navigator.mediaDevices?.getUserMedia) throw new DOMException("Microphone access is unavailable", "SecurityError");
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const track = stream.getAudioTracks()[0];
-        if (!track) throw new Error("No microphone was selected");
+        if (!track) throw new DOMException("No microphone was selected", "NotFoundError");
         const localStream = localStreamRef.current ?? new MediaStream();
         localStream.addTrack(track);
         localStreamRef.current = localStream;
@@ -376,8 +463,11 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
         setHasMic(true);
         setIsAudioMuted(false);
         setMediaMessage("Microphone is ready.");
-      } catch {
-        toast.info("Could not access a microphone. Check browser permissions and try again.");
+        setDeviceWarning(null);
+      } catch (error) {
+        const diagnostic = diagnoseMediaError(error, "microphone");
+        setDeviceWarning(`${diagnostic.title}: ${diagnostic.description}`);
+        toast.error(diagnostic.title, { description: diagnostic.description });
       }
       return;
     }
@@ -390,10 +480,10 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
     const tracks = localStreamRef.current?.getVideoTracks() ?? [];
     if (tracks.length === 0) {
       try {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access is unavailable");
+        if (!navigator.mediaDevices?.getUserMedia) throw new DOMException("Camera access is unavailable", "SecurityError");
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
         const track = stream.getVideoTracks()[0];
-        if (!track) throw new Error("No camera was selected");
+        if (!track) throw new DOMException("No camera was selected", "NotFoundError");
         const localStream = localStreamRef.current ?? new MediaStream();
         localStream.addTrack(track);
         localStreamRef.current = localStream;
@@ -407,8 +497,11 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
         setHasCamera(true);
         setIsVideoOff(false);
         setMediaMessage("Camera is ready.");
-      } catch {
-        toast.info("Could not access a camera. Check browser permissions and try again.");
+        setDeviceWarning(null);
+      } catch (error) {
+        const diagnostic = diagnoseMediaError(error, "camera");
+        setDeviceWarning(`${diagnostic.title}: ${diagnostic.description}`);
+        toast.error(diagnostic.title, { description: diagnostic.description });
       }
       return;
     }
@@ -430,16 +523,12 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
     }
 
     try {
-      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getDisplayMedia) {
-        toast.info("Screen sharing is unavailable in this browser context.");
-        return;
-      }
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getDisplayMedia) throw new DOMException("Display media unavailable", "SecurityError");
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
       const track = stream.getVideoTracks()[0];
       if (!track) {
         stopTracks(stream);
-        toast.info("No screen was selected for sharing.");
-        return;
+        throw new DOMException("No screen was selected", "NotFoundError");
       }
 
       screenStreamRef.current = stream;
@@ -452,6 +541,7 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
       await sender?.replaceTrack(track);
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
       setIsScreenSharing(true);
+      setDeviceWarning(null);
       track.onended = () => {
         screenStreamRef.current = null;
         screenTrackRef.current = null;
@@ -459,8 +549,11 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
         if (localVideoRef.current) localVideoRef.current.srcObject = localStreamRef.current;
         setIsScreenSharing(false);
       };
-    } catch {
-      toast.info("Screen sharing was cancelled or is unavailable.");
+    } catch (error) {
+      const diagnostic = diagnoseMediaError(error, "screen");
+      if (diagnostic.title === "Screen Share Cancelled") return;
+      setDeviceWarning(`${diagnostic.title}: ${diagnostic.description}`);
+      toast.info(diagnostic.title, { description: diagnostic.description });
     }
   }
 
@@ -526,6 +619,27 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
         <main className="flex min-h-0 flex-1 flex-col p-3 sm:p-5">
+          {deviceWarning && (
+            <div role="alert" className="mb-3 flex items-start justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                <div>
+                  <p className="font-medium">{deviceWarning}</p>
+                  {isEmbeddedIframe() && (
+                    <a
+                      href={typeof window !== "undefined" ? window.location.href : "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 inline-flex items-center gap-1 font-semibold text-amber-300 underline underline-offset-2 hover:text-amber-100"
+                    >
+                      Open room in dedicated tab <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+              </div>
+              <button type="button" onClick={() => setDeviceWarning(null)} className="text-amber-400 hover:text-amber-200" aria-label="Dismiss warning">×</button>
+            </div>
+          )}
           <div className="grid min-h-[22rem] flex-1 grid-cols-1 gap-3 sm:min-h-[26rem] sm:gap-4 lg:grid-cols-2">
             <section className="relative flex min-h-44 flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-[#080a10] p-5 text-center">
               <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,oklch(0.68_0.2_255_/_14%),transparent_66%)]" />
