@@ -48,7 +48,7 @@ export async function fetchMatchesForUser(currentUserId: string): Promise<Matche
       return { id: p.id, fullName: p.full_name, headline: p.headline, avatarUrl: null, ratingAvg: p.rating_avg, ratingCount: p.rating_count, toCredits: p.to_credits,
         availability: p.availability, matchScore: reciprocal ? 96 : 82, isReciprocal: reciprocal, theyCanTeachYou: names(theirTeach), youCanTeachThem: names(youTeach),
         teachOptions: theirTeach, offerOptions: mine.filter((s) => s.type === "teach").map((s) => ({ id: s.skill_id, name: s.skills.name })),
-        explanation: reciprocal ? `You can teach ${youTeach[0].name}, which ${p.full_name} wants to learn, and they can teach you ${theirTeach[0].name}.` : `${p.full_name} can teach you ${theirTeach[0].name} in exchange for TO Credits.` };
+        explanation: reciprocal ? `You can teach ${youTeach[0]?.name ?? "a skill"}, which ${p.full_name} wants to learn, and they can teach you ${theirTeach[0]?.name ?? "a skill"}.` : `${p.full_name} can teach you ${theirTeach[0]?.name ?? "a skill"} in exchange for TO Credits.` };
     });
   }
   // 1. Fetch current user's skills
