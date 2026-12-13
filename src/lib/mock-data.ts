@@ -11,7 +11,7 @@ export const masterSkills: MasterSkill[] = ([
   ["skill-react", "React", "Web Development"], ["skill-typescript", "TypeScript", "Web Development"],
   ["skill-design", "Graphic Design", "Design"], ["skill-figma", "Figma", "Design"],
   ["skill-spanish", "Spanish", "Languages"], ["skill-photography", "Photography", "Creative"],
-].map(([id, name, category]) => ({ id, name, category, description: null }));
+] as [string, string, string][]).map(([id, name, category]) => ({ id, name, category, description: null }));
 
 function initial(): DemoState {
   const now = new Date().toISOString();
