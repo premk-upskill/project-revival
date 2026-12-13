@@ -2,7 +2,7 @@ import { CompleteReviewDialog } from "@/components/exchange/CompleteReviewDialog
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRightLeft, Calendar, Clock, Coins, Inbox, Send } from "lucide-react";
+import { ArrowRightLeft, Calendar, Clock, Coins, Inbox, Send, Video } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -116,6 +116,9 @@ function RequestCard({ r, incoming }: { r: ExchangeRequest; incoming: boolean })
       <div className="mt-4 flex justify-end gap-2">
         {r.status === "accepted" && (
           <>
+            <Button size="sm" asChild className="gap-1.5">
+              <Link to="/session/$requestId" params={{ requestId: r.id }}><Video className="h-3.5 w-3.5" />Join Video Session</Link>
+            </Button>
             <Button size="sm" onClick={() => setReviewOpen(true)}>Complete & review</Button>
             <CompleteReviewDialog
               open={reviewOpen}

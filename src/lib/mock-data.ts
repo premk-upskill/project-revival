@@ -3,6 +3,7 @@ import type { MasterSkill, UserSkill } from "@/lib/skills";
 import type { ExchangeRequest } from "@/lib/exchanges";
 import type { CreditTransaction } from "@/lib/wallet";
 import type { NotificationItem } from "@/lib/notifications";
+import { generateUUID } from "@/lib/utils";
 
 export const DEMO_ID = "demo-learner";
 export const TEACHER_ID = "demo-teacher";
@@ -66,15 +67,15 @@ export function completeDemoExchange(requestId: string, rating: number, comment:
     from.to_credits -= 1; to.to_credits += 1;
     const now = new Date().toISOString();
     data.transactions.unshift(
-      { id: crypto.randomUUID(), user_id: from.id, amount: -1, transaction_type: "session_spent", reference_id: request.id, description: `Session: ${request.skill?.name}`, created_at: now },
-      { id: crypto.randomUUID(), user_id: to.id, amount: 1, transaction_type: "session_earned", reference_id: request.id, description: `Taught ${request.skill?.name}`, created_at: now },
+      { id: generateUUID(), user_id: from.id, amount: -1, transaction_type: "session_spent", reference_id: request.id, description: `Session: ${request.skill?.name}`, created_at: now },
+      { id: generateUUID(), user_id: to.id, amount: 1, transaction_type: "session_earned", reference_id: request.id, description: `Taught ${request.skill?.name}`, created_at: now },
     );
   }
   const reviewerId = activeDemoPersona();
   const revieweeId = (reviewerId === request.requester_id ? request.provider_id : request.requester_id) as PersonaId;
   const reviewee = data.profiles[revieweeId];
   if (reviewee) { reviewee.rating_avg = Number(((reviewee.rating_avg * reviewee.rating_count + rating) / (reviewee.rating_count + 1)).toFixed(2)); reviewee.rating_count += 1; }
-  data.notifications.unshift({ id: crypto.randomUUID(), user_id: revieweeId, title: "Session completed", message: `${data.profiles[reviewerId]?.full_name ?? "Your partner"} left a ${rating}-star review${comment ? `: ${comment}` : "."}`, link: "/requests", read: false, created_at: new Date().toISOString() });
+  data.notifications.unshift({ id: generateUUID(), user_id: revieweeId, title: "Session completed", message: `${data.profiles[reviewerId]?.full_name ?? "Your partner"} left a ${rating}-star review${comment ? `: ${comment}` : "."}`, link: "/requests", read: false, created_at: new Date().toISOString() });
   localStorage.setItem(KEY, JSON.stringify(data)); window.dispatchEvent(new Event("tradeoff-demo-change"));
 }
 export function markDemoNotificationRead(id: string) { const data = load(); data.notifications = data.notifications.map((n) => n.id === id ? { ...n, read: true } : n); localStorage.setItem(KEY, JSON.stringify(data)); window.dispatchEvent(new Event("tradeoff-demo-change")); }

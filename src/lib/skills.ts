@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { isDemoMode, masterSkills, readDemo, writeDemo } from "@/lib/mock-data";
+import { generateUUID } from "@/lib/utils";
 
 export type MasterSkill = {
   id: string;
@@ -49,7 +50,7 @@ export async function addUserSkill(params: {
     const state = readDemo(); const skill = masterSkills.find((s) => s.id === params.skillId);
     if (!skill) throw new Error("Choose a skill from the catalog");
     if (state.userSkills.some((s) => s.skill_id === params.skillId && s.type === params.type)) throw new Error("Skill already added");
-    state.userSkills.push({ id: crypto.randomUUID(), user_id: params.userId, skill_id: params.skillId, type: params.type, proficiency: params.proficiency, description: params.description ?? null, skills: skill });
+    state.userSkills.push({ id: generateUUID(), user_id: params.userId, skill_id: params.skillId, type: params.type, proficiency: params.proficiency, description: params.description ?? null, skills: skill });
     writeDemo(state); return;
   }
   const { error } = await supabase.from("user_skills").insert({

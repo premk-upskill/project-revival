@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Coins, GraduationCap, Sparkles, Star, BookOpen, ArrowRight, Plus } from "lucide-react";
+import { Coins, GraduationCap, Sparkles, Star, BookOpen, ArrowRight, Plus, Video } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -69,7 +69,7 @@ function Dashboard() {
       <section className="grid gap-5 lg:grid-cols-[1.8fr_1fr]">
         <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-soft)]">
           <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-semibold">Active exchanges</h2><p className="text-sm text-muted-foreground">Requests that need your attention or are underway</p></div><Button size="sm" variant="outline" asChild><Link to="/requests">View all</Link></Button></div>
-          {requests.filter((r) => r.status === "pending" || r.status === "accepted").length === 0 ? <div className="rounded-lg border border-dashed border-border px-4 py-7 text-center"><p className="text-sm text-muted-foreground">No active exchanges yet.</p><Button size="sm" className="mt-3" asChild><Link to="/matches">Find a match</Link></Button></div> : <div className="space-y-2">{requests.filter((r) => r.status === "pending" || r.status === "accepted").slice(0, 3).map((r) => <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/70 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{r.skill?.name || "Skill exchange"}</p><p className="text-xs text-muted-foreground">with {(r.requester_id === user?.id ? r.provider?.full_name : r.requester?.full_name) || "TRADEOFF member"}</p></div><Badge variant="outline" className="capitalize">{r.status}</Badge></div>)}</div>}
+          {requests.filter((r) => r.status === "pending" || r.status === "accepted").length === 0 ? <div className="rounded-lg border border-dashed border-border px-4 py-7 text-center"><p className="text-sm text-muted-foreground">No active exchanges yet.</p><Button size="sm" className="mt-3" asChild><Link to="/matches">Find a match</Link></Button></div> : <div className="space-y-2">{requests.filter((r) => r.status === "pending" || r.status === "accepted").slice(0, 3).map((r) => <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/70 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{r.skill?.name || "Skill exchange"}</p><p className="text-xs text-muted-foreground">with {(r.requester_id === user?.id ? r.provider?.full_name : r.requester?.full_name) || "TRADEOFF member"}</p></div>{r.status === "accepted" ? <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" asChild><Link to="/session/$requestId" params={{ requestId: r.id }}><Video className="h-3 w-3" />Join</Link></Button> : <Badge variant="outline" className="capitalize">{r.status}</Badge>}</div>)}</div>}
         </div>
         <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-soft)]">
           <div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold">Profile strength</h2><p className="text-sm text-muted-foreground">A complete profile helps you get matched.</p></div><span className="font-display text-xl font-bold">{profileCompletion}%</span></div>

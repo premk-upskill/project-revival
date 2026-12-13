@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { activeDemoPersona, demoProfiles, isDemoMode, masterSkills, readDemo, writeDemo } from "@/lib/mock-data";
+import { generateUUID } from "@/lib/utils";
 
 export type ExchangeStatus = "pending" | "accepted" | "declined" | "cancelled" | "completed";
 export type ExchangeType = "reciprocal" | "credit";
@@ -64,7 +65,7 @@ export async function createExchangeRequest(input: CreateExchangeInput) {
     const state = readDemo(); const requesterId = activeDemoPersona(); const partner = demoProfiles().find((p) => p.id === input.providerId);
     const skill = masterSkills.find((s) => s.id === input.skillId);
     const offered = masterSkills.find((s) => s.id === input.offeredSkillId);
-    state.requests.unshift({ id: crypto.randomUUID(), requester_id: requesterId, provider_id: input.providerId, skill_id: input.skillId, offered_skill_id: input.offeredSkillId ?? null, exchange_type: input.exchangeType, message: input.message ?? null, proposed_at: input.proposedAt ?? null, duration_minutes: input.durationMinutes ?? 60, status: "pending", created_at: new Date().toISOString(), skill: skill ? { name: skill.name } : null, offered_skill: offered ? { name: offered.name } : null, requester: { full_name: state.profile.full_name, avatar_url: null }, provider: partner ? { full_name: partner.full_name, avatar_url: null } : null });
+    state.requests.unshift({ id: generateUUID(), requester_id: requesterId, provider_id: input.providerId, skill_id: input.skillId, offered_skill_id: input.offeredSkillId ?? null, exchange_type: input.exchangeType, message: input.message ?? null, proposed_at: input.proposedAt ?? null, duration_minutes: input.durationMinutes ?? 60, status: "pending", created_at: new Date().toISOString(), skill: skill ? { name: skill.name } : null, offered_skill: offered ? { name: offered.name } : null, requester: { full_name: state.profile.full_name, avatar_url: null }, provider: partner ? { full_name: partner.full_name, avatar_url: null } : null });
     writeDemo(state); return;
   }
   const { error } = await supabase.from("exchange_requests").insert({
@@ -81,7 +82,7 @@ export async function createExchangeRequest(input: CreateExchangeInput) {
 }
 
 export async function updateRequestStatus(id: string, status: ExchangeStatus) {
-  if (isDemoMode()) { const state = readDemo(); const request = state.requests.find((r) => r.id === id); if (!request) throw new Error("Request not found"); request.status = status; if (status === "accepted" || status === "declined") state.notifications.unshift({ id: crypto.randomUUID(), user_id: request.requester_id, title: `Request ${status}`, message: `${request.provider?.full_name ?? "Your partner"} ${status} your ${request.skill?.name ?? "skill"} session.`, link: "/requests", read: false, created_at: new Date().toISOString() }); writeDemo(state); return; }
+  if (isDemoMode()) { const state = readDemo(); const request = state.requests.find((r) => r.id === id); if (!request) throw new Error("Request not found"); request.status = status; if (status === "accepted" || status === "declined") state.notifications.unshift({ id: generateUUID(), user_id: request.requester_id, title: `Request ${status}`, message: `${request.provider?.full_name ?? "Your partner"} ${status} your ${request.skill?.name ?? "skill"} session.`, link: "/requests", read: false, created_at: new Date().toISOString() }); writeDemo(state); return; }
   const { error } = await supabase.from("exchange_requests").update({ status }).eq("id", id);
   if (error) throw error;
 }
