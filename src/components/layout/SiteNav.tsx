@@ -6,8 +6,8 @@ import { useAuth } from "@/lib/auth";
 export function SiteNav() {
   const { user, loading } = useAuth();
   return (
-    <header className="sticky top-0 z-50 border-b border-border/70 bg-background/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-12">
+    <header className="pointer-events-none sticky top-3 z-50 mx-auto -mb-16 w-full max-w-7xl px-4 pt-3 sm:px-6">
+      <div className="pointer-events-auto flex h-[4.5rem] items-center justify-between rounded-2xl border border-white/70 bg-white/70 px-4 shadow-[0_12px_40px_-20px_rgba(15,38,55,.35)] backdrop-blur-2xl transition-shadow duration-300 hover:shadow-[0_16px_48px_-20px_rgba(15,38,55,.4)] sm:rounded-full sm:px-7">
         <Logo />
         <nav className="hidden items-center gap-8 text-[13px] font-medium text-muted-foreground md:flex">
           <a href="/#how" className="transition-colors hover:text-foreground">How it works</a>

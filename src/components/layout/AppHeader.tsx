@@ -49,8 +49,8 @@ export function AppHeader() {
   const name = profile?.full_name || user?.email || "";
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border/70 bg-background/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between px-4 sm:px-6">
+    <header className="pointer-events-none sticky top-3 z-50 mx-auto -mb-16 w-full max-w-7xl px-3 pt-3 sm:px-5">
+      <div className="pointer-events-auto flex h-[4.5rem] items-center justify-between rounded-2xl border border-white/70 bg-white/70 px-3 shadow-[0_12px_40px_-20px_rgba(15,38,55,.35)] backdrop-blur-2xl transition-shadow duration-300 hover:shadow-[0_16px_48px_-20px_rgba(15,38,55,.4)] sm:px-5">
         <div className="flex items-center gap-6">
           <Logo to="/dashboard" />
           <span className="hidden border-l border-border pl-4 text-[10px] font-semibold tracking-[0.16em] text-muted-foreground lg:inline">CREDIT EXCHANGE</span>
