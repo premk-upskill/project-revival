@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { useState, type FormEvent } from "react";
 import { Loader2, MailCheck } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/register")({
 type Errors = Partial<Record<"fullName"|"email"|"password"|"confirmPassword"|"form", string>>;
 
 function RegisterPage() {
+  const navigate = useNavigate();
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -50,6 +52,11 @@ function RegisterPage() {
     // Existing confirmed emails return a user with no identities.
     if (data.user && data.user.identities?.length === 0) {
       setErrors({ form: "An account with this email already exists." });
+      return;
+    }
+    if (data.session) {
+      toast.success("Welcome to TRADEOFF!");
+      navigate({ to: "/dashboard", replace: true });
       return;
     }
     setSentTo(email);
