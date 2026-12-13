@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Video,
   VideoOff,
+  Wifi,
   WifiOff,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { supabase } from "@/integrations/supabase/client";
 import type { ExchangeRequest } from "@/lib/exchanges";
 
 interface VideoSessionRoomProps {
@@ -32,7 +34,55 @@ interface VideoSessionRoomProps {
   onSessionCompleted?: () => void;
 }
 
-type ChatMessage = { sender: "Room" | "You"; text: string; time: string };
+type ChatMessage = { sender: string; text: string; time: string };
+type PeerStatus = "idle" | "connecting" | "connected" | "disconnected" | "failed";
+type SignalPayload =
+  | { type: "ready"; senderId: string }
+  | { type: "offer" | "answer"; sdp: RTCSessionDescriptionInit; senderId: string }
+  | { type: "candidate"; candidate: RTCIceCandidateInit; senderId: string };
+type OutboundSignal =
+  | { type: "ready" }
+  | { type: "offer" | "answer"; sdp: RTCSessionDescriptionInit }
+  | { type: "candidate"; candidate: RTCIceCandidateInit };
+type ChatPayload = { senderId: string; senderName: string; text: string; time: string };
+
+const RTC_CONFIG: RTCConfiguration = {
+  iceServers: [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+  ],
+};
+
+function parseSignal(payload: unknown): SignalPayload | null {
+  if (!payload || typeof payload !== "object") return null;
+  const signal = payload as Record<string, unknown>;
+  if (typeof signal["senderId"] !== "string") return null;
+  if (signal["type"] === "ready") return { type: "ready", senderId: signal["senderId"] };
+  if ((signal["type"] === "offer" || signal["type"] === "answer") && signal["sdp"] && typeof signal["sdp"] === "object") {
+    const sdp = signal["sdp"] as RTCSessionDescriptionInit;
+    if (typeof sdp.sdp === "string" && sdp.type === signal["type"]) {
+      return { type: signal["type"], sdp, senderId: signal["senderId"] };
+    }
+  }
+  if (signal["type"] === "candidate" && signal["candidate"] && typeof signal["candidate"] === "object") {
+    return { type: "candidate", candidate: signal["candidate"] as RTCIceCandidateInit, senderId: signal["senderId"] };
+  }
+  return null;
+}
+
+function parseChat(payload: unknown): ChatPayload | null {
+  if (!payload || typeof payload !== "object") return null;
+  const chat = payload as Record<string, unknown>;
+  if (
+    typeof chat["senderId"] !== "string" ||
+    typeof chat["senderName"] !== "string" ||
+    typeof chat["text"] !== "string" ||
+    typeof chat["time"] !== "string" ||
+    !chat["text"].trim() ||
+    chat["text"].length > 2000
+  ) return null;
+  return { senderId: chat["senderId"], senderName: chat["senderName"].slice(0, 80), text: chat["text"], time: chat["time"] };
+}
 
 function formatElapsed(totalSeconds: number) {
   const hours = Math.floor(totalSeconds / 3600);
@@ -55,24 +105,35 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
   const isProvider = request.provider_id === currentUserId;
   const partner = isProvider ? request.requester : request.provider;
   const partnerName = partner?.full_name || "Exchange partner";
+  const localName = (isProvider ? request.provider : request.requester)?.full_name || "Exchange partner";
   const partnerInitials = partnerName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
   const skillName = request.skill?.name || "Skill session";
+  const userId = currentUserId ?? "";
+  const partnerId = isProvider ? request.requester_id : request.provider_id;
+  const isCaller = userId !== "" && userId === request.requester_id;
   const localVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const screenTrackRef = useRef<MediaStreamTrack | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
+  const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const videoSenderRef = useRef<RTCRtpSender | null>(null);
+  const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
   const [elapsed, setElapsed] = useState(0);
   const [isAudioMuted, setIsAudioMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [hasMediaPermission, setHasMediaPermission] = useState(false);
+  const [peerStatus, setPeerStatus] = useState<PeerStatus>("idle");
+  const [realtimeReady, setRealtimeReady] = useState(false);
+  const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
   const [mediaMessage, setMediaMessage] = useState("Requesting camera and microphone access…");
   const [activeTab, setActiveTab] = useState<"notes" | "chat">("notes");
   const [notes, setNotes] = useState("");
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-    { sender: "Room", text: "This room's chat is a local preview. Messages are not sent to your partner.", time: currentTime() },
-  ]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [message, setMessage] = useState("");
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [copiedNotes, setCopiedNotes] = useState(false);
@@ -83,40 +144,192 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
   }, []);
 
   useEffect(() => {
+    if (!isReviewOpen) return;
+    stopTracks(screenStreamRef.current);
+    stopTracks(localStreamRef.current);
+    screenStreamRef.current = null;
+    localStreamRef.current = null;
+    peerConnectionRef.current?.close();
+    peerConnectionRef.current = null;
+    if (channelRef.current) void supabase.removeChannel(channelRef.current);
+    channelRef.current = null;
+    setIsScreenSharing(false);
+  }, [isReviewOpen]);
+
+  useEffect(() => {
     let mounted = true;
+    let subscribed = false;
+    let offerStarted = false;
+    let repliedReady = false;
+    let signalQueue = Promise.resolve();
 
-    async function startLocalMedia() {
+    if (!userId || !partnerId) {
+      setPeerStatus("failed");
+      setMediaMessage("Could not identify both exchange participants.");
+      return;
+    }
+
+    const channel = supabase.channel(`webrtc-session-${request.id}`, { config: { broadcast: { self: false } } });
+    channelRef.current = channel;
+
+    async function broadcastSignal(signal: OutboundSignal) {
+      if (!mounted) return;
+      const result = await channel.send({ type: "broadcast", event: "signal", payload: { ...signal, senderId: userId } });
+      if (result !== "ok") throw new Error("Could not send session signal");
+    }
+
+    async function flushCandidates(pc: RTCPeerConnection) {
+      const pending = pendingCandidatesRef.current.splice(0);
+      for (const candidate of pending) await pc.addIceCandidate(candidate);
+    }
+
+    async function startOffer(pc: RTCPeerConnection) {
+      if (!isCaller || offerStarted || pc.signalingState !== "stable") return;
+      offerStarted = true;
       try {
-        if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-          setMediaMessage("Camera and microphone are unavailable in this browser context.");
-          return;
-        }
-
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        if (!mounted) {
-          stopTracks(stream);
-          return;
-        }
-
-        localStreamRef.current = stream;
-        setHasMediaPermission(true);
-        setMediaMessage("Your camera and microphone are ready.");
-        if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-      } catch {
-        if (mounted) setMediaMessage("Camera or microphone access was denied or is unavailable. You can still join with notes.");
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        if (offer.sdp) await broadcastSignal({ type: "offer", sdp: { type: "offer", sdp: offer.sdp } });
+      } catch (error) {
+        offerStarted = false;
+        throw error;
       }
     }
 
-    void startLocalMedia();
+    function queueSignal(payload: unknown) {
+      const signal = parseSignal(payload);
+      if (!signal || signal.senderId !== partnerId) return;
+      signalQueue = signalQueue.then(async () => {
+        const pc = peerConnectionRef.current;
+        if (!pc || !mounted) return;
+        if (signal.type === "ready") {
+          if (!isCaller && subscribed && !repliedReady) {
+            repliedReady = true;
+            await broadcastSignal({ type: "ready" });
+          }
+          if (isCaller) await startOffer(pc);
+          return;
+        }
+        if (signal.type === "offer" && !isCaller) {
+          await pc.setRemoteDescription(signal.sdp);
+          await flushCandidates(pc);
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          if (answer.sdp) await broadcastSignal({ type: "answer", sdp: { type: "answer", sdp: answer.sdp } });
+          return;
+        }
+        if (signal.type === "answer" && isCaller && pc.signalingState === "have-local-offer") {
+          await pc.setRemoteDescription(signal.sdp);
+          await flushCandidates(pc);
+          return;
+        }
+        if (signal.type === "candidate") {
+          if (pc.remoteDescription) await pc.addIceCandidate(signal.candidate);
+          else pendingCandidatesRef.current.push(signal.candidate);
+        }
+      }).catch((error) => {
+        console.error("Session signaling failed", error);
+        if (mounted) {
+          setPeerStatus("failed");
+          toast.error("Could not establish the video connection.");
+        }
+      });
+    }
+
+    channel.on("broadcast", { event: "signal" }, ({ payload }) => queueSignal(payload));
+    channel.on("broadcast", { event: "chat" }, ({ payload }) => {
+      const incoming = parseChat(payload);
+      if (!incoming || incoming.senderId !== partnerId) return;
+      setChatMessages((items) => [...items, { sender: incoming.senderName, text: incoming.text, time: incoming.time }]);
+    });
+
+    async function connect() {
+      try {
+        if (typeof RTCPeerConnection === "undefined") throw new Error("WebRTC is unavailable in this browser");
+        const pc = new RTCPeerConnection(RTC_CONFIG);
+        peerConnectionRef.current = pc;
+        pc.ontrack = (event) => {
+          if (!mounted) return;
+          const [stream] = event.streams;
+          if (stream) remoteStreamRef.current = stream;
+          else {
+            remoteStreamRef.current ??= new MediaStream();
+            remoteStreamRef.current.addTrack(event.track);
+          }
+          if (event.track.kind === "video") {
+            setHasRemoteVideo(event.track.readyState === "live");
+            event.track.onended = () => setHasRemoteVideo(false);
+          }
+          if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStreamRef.current;
+        };
+        pc.onicecandidate = (event) => {
+          if (event.candidate) void broadcastSignal({ type: "candidate", candidate: event.candidate.toJSON() }).catch(() => {});
+        };
+        pc.onconnectionstatechange = () => {
+          if (!mounted) return;
+          const state = pc.connectionState;
+          if (state === "connected") setPeerStatus("connected");
+          else if (state === "failed") setPeerStatus("failed");
+          else if (state === "disconnected" || state === "closed") setPeerStatus("disconnected");
+          else setPeerStatus("connecting");
+        };
+
+        try {
+          if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera and microphone unavailable");
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          if (!mounted) { stopTracks(stream); return; }
+          localStreamRef.current = stream;
+          setHasMediaPermission(true);
+          setMediaMessage("Your camera and microphone are ready.");
+          if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+          stream.getTracks().forEach((track) => {
+            const sender = pc.addTrack(track, stream);
+            if (track.kind === "video") videoSenderRef.current = sender;
+          });
+        } catch {
+          if (mounted) setMediaMessage("Camera or microphone access is unavailable. You can still connect and chat.");
+          const audio = pc.addTransceiver("audio", { direction: "sendrecv" });
+          const video = pc.addTransceiver("video", { direction: "sendrecv" });
+          videoSenderRef.current = video.sender;
+          void audio;
+        }
+
+        if (!videoSenderRef.current) videoSenderRef.current = pc.addTransceiver("video", { direction: "sendrecv" }).sender;
+        setPeerStatus("connecting");
+        channel.subscribe((status) => {
+          if (!mounted) return;
+          if (status === "SUBSCRIBED") {
+            subscribed = true;
+            setRealtimeReady(true);
+            void broadcastSignal({ type: "ready" }).catch(() => toast.error("Session signaling is unavailable."));
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            setRealtimeReady(false);
+            setPeerStatus("failed");
+          }
+        });
+      } catch (error) {
+        console.error("Could not initialize WebRTC", error);
+        if (mounted) {
+          setPeerStatus("failed");
+          setMediaMessage("Live connection is unavailable. You can still use session notes and review.");
+        }
+      }
+    }
+
+    void connect();
     return () => {
       mounted = false;
       if (screenTrackRef.current) screenTrackRef.current.onended = null;
       stopTracks(screenStreamRef.current);
       stopTracks(localStreamRef.current);
-      screenStreamRef.current = null;
-      localStreamRef.current = null;
+      peerConnectionRef.current?.close();
+      peerConnectionRef.current = null;
+      channelRef.current = null;
+      void supabase.removeChannel(channel);
+      if (localVideoRef.current) localVideoRef.current.srcObject = null;
+      if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
     };
-  }, []);
+  }, [request.id, userId, partnerId, isCaller]);
 
   function toggleAudio() {
     const tracks = localStreamRef.current?.getAudioTracks() ?? [];
@@ -141,11 +354,13 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
   }
 
   async function toggleScreenShare() {
+    const cameraTrack = localStreamRef.current?.getVideoTracks()[0] ?? null;
     if (isScreenSharing) {
       if (screenTrackRef.current) screenTrackRef.current.onended = null;
       stopTracks(screenStreamRef.current);
       screenTrackRef.current = null;
       screenStreamRef.current = null;
+      await videoSenderRef.current?.replaceTrack(cameraTrack);
       if (localVideoRef.current) localVideoRef.current.srcObject = localStreamRef.current;
       setIsScreenSharing(false);
       return;
@@ -166,11 +381,13 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
 
       screenStreamRef.current = stream;
       screenTrackRef.current = track;
+      await videoSenderRef.current?.replaceTrack(track);
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
       setIsScreenSharing(true);
       track.onended = () => {
         screenStreamRef.current = null;
         screenTrackRef.current = null;
+        void videoSenderRef.current?.replaceTrack(cameraTrack);
         if (localVideoRef.current) localVideoRef.current.srcObject = localStreamRef.current;
         setIsScreenSharing(false);
       };
@@ -179,12 +396,24 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
     }
   }
 
-  function sendMessage(event: FormEvent<HTMLFormElement>) {
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedMessage = message.trim();
     if (!trimmedMessage) return;
-    setChatMessages((current) => [...current, { sender: "You", text: trimmedMessage, time: currentTime() }]);
-    setMessage("");
+    if (!realtimeReady || !userId) {
+      toast.info("Chat will be available when session signaling connects.");
+      return;
+    }
+    const time = currentTime();
+    const payload: ChatPayload = { senderId: userId, senderName: localName, text: trimmedMessage.slice(0, 2000), time };
+    try {
+      const result = await channelRef.current?.send({ type: "broadcast", event: "chat", payload });
+      if (result !== "ok") throw new Error("Chat channel unavailable");
+      setChatMessages((current) => [...current, { sender: "You", text: payload.text, time }]);
+      setMessage("");
+    } catch {
+      toast.error("Could not send your message. Please try again.");
+    }
   }
 
   async function copyNotes() {
@@ -232,14 +461,15 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
           <div className="grid min-h-[22rem] flex-1 grid-cols-1 gap-3 sm:min-h-[26rem] sm:gap-4 lg:grid-cols-2">
             <section className="relative flex min-h-44 flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-[#080a10] p-5 text-center">
               <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,oklch(0.68_0.2_255_/_14%),transparent_66%)]" />
-              <div className="relative flex flex-col items-center">
+              <video ref={remoteVideoRef} autoPlay playsInline aria-label={`${partnerName}'s video`} className={`absolute inset-0 h-full w-full object-cover ${hasRemoteVideo ? "block" : "hidden"}`} />
+              <div className={`relative flex flex-col items-center ${hasRemoteVideo ? "hidden" : ""}`}>
                 <Avatar className="h-20 w-20 border border-sky-300/20 ring-4 ring-sky-300/5 sm:h-24 sm:w-24">
                   {partner?.avatar_url ? <AvatarImage src={partner.avatar_url} alt={partnerName} /> : null}
                   <AvatarFallback className="bg-sky-300/10 text-2xl font-semibold text-sky-200 motion-safe:animate-pulse motion-reduce:animate-none">{partnerInitials}</AvatarFallback>
                 </Avatar>
                 <h2 className="mt-4 text-base font-semibold">{partnerName}</h2>
-                <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">Waiting for your partner to join. Remote video and audio are not connected in this room yet.</p>
-                <Badge variant="outline" className="mt-3 gap-1.5 border-white/10 bg-white/[0.03] text-muted-foreground"><WifiOff className="h-3 w-3" />Partner not connected</Badge>
+                <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">{peerStatus === "connected" ? "Connected to your partner." : peerStatus === "failed" ? "Connection failed. Check your network and reload the room." : "Connecting to your partner…"}</p>
+                <Badge variant="outline" className="mt-3 gap-1.5 border-white/10 bg-white/[0.03] text-muted-foreground">{peerStatus === "connected" ? <Wifi className="h-3 w-3 text-emerald-400" /> : <WifiOff className="h-3 w-3" />}{peerStatus === "connected" ? "Partner connected" : peerStatus === "failed" ? "Connection unavailable" : "Connecting"}</Badge>
               </div>
               <span className="absolute bottom-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white">{partnerName}</span>
             </section>
@@ -284,13 +514,13 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
               <PhoneOff className="h-4 w-4" /><span>End session & review</span>
             </Button>
           </div>
-          <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />Your media stays in this browser preview and is not transmitted to your partner.</p>
+          <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />Peer-to-peer media connection · {peerStatus === "connected" ? "connected" : "waiting for partner"}</p>
         </main>
 
         <aside className="flex max-h-[34vh] min-h-56 flex-col border-t border-border bg-card lg:max-h-none lg:min-h-0 lg:w-80 lg:border-l lg:border-t-0 xl:w-96">
           <div className="flex gap-1 border-b border-border p-2">
             <Button type="button" size="sm" variant={activeTab === "notes" ? "secondary" : "ghost"} onClick={() => setActiveTab("notes")} aria-pressed={activeTab === "notes"} className="flex-1 gap-1.5 text-xs"><FileText className="h-3.5 w-3.5" />Notes</Button>
-            <Button type="button" size="sm" variant={activeTab === "chat" ? "secondary" : "ghost"} onClick={() => setActiveTab("chat")} aria-pressed={activeTab === "chat"} className="flex-1 gap-1.5 text-xs"><MessageSquare className="h-3.5 w-3.5" />Chat preview</Button>
+            <Button type="button" size="sm" variant={activeTab === "chat" ? "secondary" : "ghost"} onClick={() => setActiveTab("chat")} aria-pressed={activeTab === "chat"} className="flex-1 gap-1.5 text-xs"><MessageSquare className="h-3.5 w-3.5" />In-call chat</Button>
           </div>
 
           {activeTab === "notes" ? (
@@ -321,10 +551,10 @@ export function VideoSessionRoom({ request, currentUserId, onSessionCompleted }:
                 ))}
               </div>
               <form onSubmit={sendMessage} className="flex gap-2 border-t border-border p-3">
-                <Input aria-label="Local chat preview message" placeholder="Type a draft message…" value={message} onChange={(event) => setMessage(event.target.value)} className="h-9 text-xs" />
-                <Button type="submit" size="icon" className="h-9 w-9 shrink-0" aria-label="Add message to local preview" disabled={!message.trim()}><Send className="h-4 w-4" /></Button>
+                <Input aria-label="Message to your partner" placeholder="Message your partner…" value={message} onChange={(event) => setMessage(event.target.value)} maxLength={2000} className="h-9 text-xs" />
+                <Button type="submit" size="icon" className="h-9 w-9 shrink-0" aria-label="Send message" disabled={!message.trim() || !realtimeReady}><Send className="h-4 w-4" /></Button>
               </form>
-              <p className="px-3 pb-2 text-center text-[10px] text-muted-foreground">Local preview only · messages are not sent</p>
+              <p className="px-3 pb-2 text-center text-[10px] text-muted-foreground">{realtimeReady ? "Messages are shared live with your exchange partner." : "Connecting to session chat…"}</p>
             </div>
           )}
         </aside>
