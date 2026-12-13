@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+## Architecture rules
+- Auth: Lovable Cloud email/password; signed-in pages live under `src/routes/_authenticated/` (client-only gate redirects to /login). Why: session is in localStorage.
+- Profiles are created by a DB trigger on signup; credits/ratings/email are protected from client updates by a trigger. Why: wallet integrity.
+- Roles live only in `public.user_roles` checked via `has_role()`. Why: prevents privilege escalation.

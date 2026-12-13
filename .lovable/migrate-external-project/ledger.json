@@ -1,0 +1,1 @@
+[{"capability":"code","outcome":"migrate","status":"done"},{"capability":"schema","outcome":"migrate","status":"done"},{"capability":"records","outcome":"migrate","status":"pending","next_action":"user exports"},{"capability":"auth identities","outcome":"migrate","status":"pending","next_action":"user export"}]
