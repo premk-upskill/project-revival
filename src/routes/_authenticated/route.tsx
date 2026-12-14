@@ -19,7 +19,9 @@ export const Route = createFileRoute("/_authenticated")({
     <div className="flex min-h-screen flex-col">
       <DemoControlBar />
       <AppHeader />
-      <div className="flex-1"><Outlet /></div>
+      <div className="flex-1">
+        <Outlet />
+      </div>
       <SiteFooter />
     </div>
   ),

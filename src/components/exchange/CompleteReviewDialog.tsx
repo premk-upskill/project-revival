@@ -21,7 +21,13 @@ interface Props {
   onSuccess: () => void;
 }
 
-export function CompleteReviewDialog({ open, onOpenChange, requestId, revieweeName, onSuccess }: Props) {
+export function CompleteReviewDialog({
+  open,
+  onOpenChange,
+  requestId,
+  revieweeName,
+  onSuccess,
+}: Props) {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,8 +39,8 @@ export function CompleteReviewDialog({ open, onOpenChange, requestId, revieweeNa
       toast.success("Session completed and feedback submitted!");
       onOpenChange(false);
       onSuccess();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to submit review");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to submit review");
     } finally {
       setBusy(false);
     }
@@ -46,13 +52,17 @@ export function CompleteReviewDialog({ open, onOpenChange, requestId, revieweeNa
         <DialogHeader>
           <DialogTitle>Complete Session & Leave Review</DialogTitle>
           <DialogDescription>
-            Rate your exchange with <span className="font-semibold text-foreground">{revieweeName}</span> to release credit and update their rating.
+            Rate your exchange with{" "}
+            <span className="font-semibold text-foreground">{revieweeName}</span> to release credit
+            and update their rating.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div className="flex flex-col items-center gap-2">
-            <span className="text-xs uppercase font-medium text-muted-foreground">Select Rating</span>
+            <span className="text-xs uppercase font-medium text-muted-foreground">
+              Select Rating
+            </span>
             <div className="flex items-center gap-1">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button

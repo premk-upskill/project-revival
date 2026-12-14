@@ -13,9 +13,13 @@ describe("exchange request rules", () => {
     expect(validateExchangeInput(base, 1, now)).toBeNull();
   });
   it("reciprocal swap needs an offered skill", () => {
-    expect(validateExchangeInput({ ...base, exchangeType: "reciprocal" }, 0, now)).toMatch(/in return/);
+    expect(validateExchangeInput({ ...base, exchangeType: "reciprocal" }, 0, now)).toMatch(
+      /in return/,
+    );
   });
   it("proposed time must be in the future", () => {
-    expect(validateExchangeInput({ ...base, proposedAt: "2026-10-30T00:00:00Z" }, 5, now)).toMatch(/future/);
+    expect(validateExchangeInput({ ...base, proposedAt: "2026-10-30T00:00:00Z" }, 5, now)).toMatch(
+      /future/,
+    );
   });
 });

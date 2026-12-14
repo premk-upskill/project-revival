@@ -1,17 +1,17 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { 
-  Sparkles, 
-  Search, 
-  ArrowRightLeft, 
-  Coins, 
-  Star, 
-  Calendar, 
-  GraduationCap, 
-  BookOpen, 
+import {
+  Sparkles,
+  Search,
+  ArrowRightLeft,
+  Coins,
+  Star,
+  Calendar,
+  GraduationCap,
+  BookOpen,
   Filter,
-  BadgeCheck
+  BadgeCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,24 +38,32 @@ function MatchesPage() {
   const [filterType, setFilterType] = useState<"all" | "reciprocal" | "credits">("all");
   const [sortBy, setSortBy] = useState<"match" | "rating">("match");
 
-  const { data: matches = [], isLoading, error } = useQuery({
+  const {
+    data: matches = [],
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["matches", user?.id],
     queryFn: () => (user ? fetchMatchesForUser(user.id) : []),
     enabled: !!user,
   });
 
-  const filteredMatches = matches.filter((m) => {
-    const matchesSearch =
-      m.fullName.toLowerCase().includes(search.toLowerCase()) ||
-      (m.headline && m.headline.toLowerCase().includes(search.toLowerCase())) ||
-      m.theyCanTeachYou.some((s) => s.toLowerCase().includes(search.toLowerCase())) ||
-      m.youCanTeachThem.some((s) => s.toLowerCase().includes(search.toLowerCase()));
+  const filteredMatches = matches
+    .filter((m) => {
+      const matchesSearch =
+        m.fullName.toLowerCase().includes(search.toLowerCase()) ||
+        (m.headline && m.headline.toLowerCase().includes(search.toLowerCase())) ||
+        m.theyCanTeachYou.some((s) => s.toLowerCase().includes(search.toLowerCase())) ||
+        m.youCanTeachThem.some((s) => s.toLowerCase().includes(search.toLowerCase()));
 
-    if (!matchesSearch) return false;
-    if (filterType === "reciprocal") return m.isReciprocal;
-    if (filterType === "credits") return !m.isReciprocal;
-    return true;
-  }).sort((a, b) => sortBy === "rating" ? b.ratingAvg - a.ratingAvg : b.matchScore - a.matchScore);
+      if (!matchesSearch) return false;
+      if (filterType === "reciprocal") return m.isReciprocal;
+      if (filterType === "credits") return !m.isReciprocal;
+      return true;
+    })
+    .sort((a, b) =>
+      sortBy === "rating" ? b.ratingAvg - a.ratingAvg : b.matchScore - a.matchScore,
+    );
 
   const reciprocalCount = matches.filter((m) => m.isReciprocal).length;
 
@@ -67,10 +75,13 @@ function MatchesPage() {
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary-soft text-primary">
               <Sparkles className="h-4 w-4" />
             </span>
-            <h1 className="font-display text-3xl font-extrabold text-foreground">Matching Engine</h1>
+            <h1 className="font-display text-3xl font-extrabold text-foreground">
+              Matching Engine
+            </h1>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Rule-based reciprocal matching connects complementary teachers and learners with zero waste.
+            Rule-based reciprocal matching connects complementary teachers and learners with zero
+            waste.
           </p>
         </div>
         <Button variant="outline" asChild>
@@ -90,9 +101,16 @@ function MatchesPage() {
           />
         </div>
 
-        <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">Sort by
-          <select aria-label="Sort matches" value={sortBy} onChange={(e) => setSortBy(e.target.value as "match" | "rating")} className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground">
-            <option value="match">Best match</option><option value="rating">Rating</option>
+        <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+          Sort by
+          <select
+            aria-label="Sort matches"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "match" | "rating")}
+            className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground"
+          >
+            <option value="match">Best match</option>
+            <option value="rating">Rating</option>
           </select>
         </label>
         <div className="flex flex-wrap items-center gap-2">
@@ -150,7 +168,8 @@ function MatchesPage() {
           </div>
           <h3 className="mt-4 text-lg font-bold">No matches found</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Try adding more skills to your profile (both Teach & Learn) to unlock more reciprocal partners.
+            Try adding more skills to your profile (both Teach & Learn) to unlock more reciprocal
+            partners.
           </p>
           <Button className="mt-4" asChild>
             <Link to="/profile">Add Skills to Profile</Link>
@@ -206,7 +225,9 @@ function MatchCard({ match }: { match: MatchedUser }) {
         </Avatar>
         <div className="flex-1 min-w-0">
           <h3 className="truncate text-lg font-bold text-foreground">{match.fullName}</h3>
-          <p className="truncate text-xs text-muted-foreground">{match.headline || "TRADEOFF Member"}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {match.headline || "TRADEOFF Member"}
+          </p>
           <div className="mt-1.5 flex items-center gap-3 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1 font-semibold text-foreground">
               <Star className="h-3.5 w-3.5 fill-sky-300 text-sky-300" />
@@ -230,8 +251,17 @@ function MatchCard({ match }: { match: MatchedUser }) {
           <div className="mt-1.5 flex flex-wrap gap-1">
             {match.theyCanTeachYou.length > 0 ? (
               match.theyCanTeachYou.map((s) => (
-                <span key={s} className="inline-flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 font-medium text-primary">
-                  {s}{match.verifiedSkills.includes(s) && <BadgeCheck className="h-3.5 w-3.5 text-emerald-600" aria-label="Verified teaching skill" />}
+                <span
+                  key={s}
+                  className="inline-flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 font-medium text-primary"
+                >
+                  {s}
+                  {match.verifiedSkills.includes(s) && (
+                    <BadgeCheck
+                      className="h-3.5 w-3.5 text-emerald-600"
+                      aria-label="Verified teaching skill"
+                    />
+                  )}
                 </span>
               ))
             ) : (
@@ -247,7 +277,10 @@ function MatchCard({ match }: { match: MatchedUser }) {
           <div className="mt-1.5 flex flex-wrap gap-1">
             {match.youCanTeachThem.length > 0 ? (
               match.youCanTeachThem.map((s) => (
-                <span key={s} className="rounded bg-card px-2 py-0.5 font-medium border border-border">
+                <span
+                  key={s}
+                  className="rounded bg-card px-2 py-0.5 font-medium border border-border"
+                >
                   {s}
                 </span>
               ))

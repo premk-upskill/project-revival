@@ -22,20 +22,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const syncDemo = () => {
       if (!isDemoMode()) return;
       const profile = readDemo().profile;
-      const demoUser = { id: activeDemoPersona(), email: profile.email, app_metadata: {}, user_metadata: {}, aud: "authenticated", created_at: new Date().toISOString() } as User;
+      const demoUser = {
+        id: activeDemoPersona(),
+        email: profile.email,
+        app_metadata: {},
+        user_metadata: {},
+        aud: "authenticated",
+        created_at: new Date().toISOString(),
+      } as User;
       setState({ session: null, user: demoUser, loading: false });
     };
-    if (isDemoMode()) { syncDemo(); window.addEventListener("tradeoff-demo-change", syncDemo); return () => window.removeEventListener("tradeoff-demo-change", syncDemo); }
+    if (isDemoMode()) {
+      syncDemo();
+      window.addEventListener("tradeoff-demo-change", syncDemo);
+      return () => window.removeEventListener("tradeoff-demo-change", syncDemo);
+    }
     window.addEventListener("tradeoff-demo-change", syncDemo);
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (isDemoMode()) { syncDemo(); return; }
+      if (isDemoMode()) {
+        syncDemo();
+        return;
+      }
       setState({ session, user: session?.user ?? null, loading: false });
     });
     supabase.auth.getSession().then(({ data }) => {
-      if (isDemoMode()) { syncDemo(); return; }
+      if (isDemoMode()) {
+        syncDemo();
+        return;
+      }
       setState({ session: data.session, user: data.session?.user ?? null, loading: false });
     });
-    return () => { window.removeEventListener("tradeoff-demo-change", syncDemo); sub.subscription.unsubscribe(); };
+    return () => {
+      window.removeEventListener("tradeoff-demo-change", syncDemo);
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
@@ -65,6 +85,7 @@ export function useProfile() {
 
 /** Only allow same-origin relative paths as post-login redirect targets. */
 export function safeRedirect(path: unknown): string {
-  if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//")) return "/dashboard";
+  if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//"))
+    return "/dashboard";
   return path;
 }

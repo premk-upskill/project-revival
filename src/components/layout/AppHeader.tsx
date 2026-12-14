@@ -1,6 +1,16 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Coins, Inbox, LayoutDashboard, LogOut, User as UserIcon, Sparkles, Bell, Wallet, Menu } from "lucide-react";
+import {
+  Coins,
+  Inbox,
+  LayoutDashboard,
+  LogOut,
+  User as UserIcon,
+  Sparkles,
+  Bell,
+  Wallet,
+  Menu,
+} from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -19,7 +29,12 @@ import { isDemoMode } from "@/lib/mock-data";
 
 function initials(name: string, email: string) {
   const src = name.trim() || email;
-  return src.split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
+  return src
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 }
 
 export function AppHeader() {
@@ -41,8 +56,11 @@ export function AppHeader() {
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
-    if (isDemoMode()) { localStorage.removeItem("tradeoff-demo-mode"); localStorage.removeItem("tradeoff-active-persona"); localStorage.removeItem("tradeoff-demo-data-v1"); }
-    else await supabase.auth.signOut();
+    if (isDemoMode()) {
+      localStorage.removeItem("tradeoff-demo-mode");
+      localStorage.removeItem("tradeoff-active-persona");
+      localStorage.removeItem("tradeoff-demo-data-v1");
+    } else await supabase.auth.signOut();
     navigate({ to: "/login", replace: true });
   }
 
@@ -53,7 +71,9 @@ export function AppHeader() {
       <div className="pointer-events-auto flex h-[4.5rem] items-center justify-between rounded-2xl border border-white/70 bg-white/70 px-3 shadow-[0_12px_40px_-20px_rgba(15,38,55,.35)] backdrop-blur-2xl transition-shadow duration-300 hover:shadow-[0_16px_48px_-20px_rgba(15,38,55,.4)] sm:px-5">
         <div className="flex items-center gap-6">
           <Logo to="/dashboard" />
-          <span className="hidden border-l border-border pl-4 text-[10px] font-semibold tracking-[0.16em] text-muted-foreground lg:inline">CREDIT EXCHANGE</span>
+          <span className="hidden border-l border-border pl-4 text-[10px] font-semibold tracking-[0.16em] text-muted-foreground lg:inline">
+            CREDIT EXCHANGE
+          </span>
           <nav className="hidden items-center gap-1 md:flex">
             <Link
               to="/dashboard"
@@ -96,18 +116,50 @@ export function AppHeader() {
 
         <div className="flex items-center gap-3">
           <DropdownMenu>
-            <DropdownMenuTrigger className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground md:hidden" aria-label="Open navigation">
+            <DropdownMenuTrigger
+              className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground md:hidden"
+              aria-label="Open navigation"
+            >
               <Menu className="h-5 w-5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-52">
-              <DropdownMenuItem asChild><Link to="/dashboard"><LayoutDashboard className="mr-2 h-4 w-4" />Dashboard</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link to="/matches"><Sparkles className="mr-2 h-4 w-4" />Find Matches</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link to="/requests"><Inbox className="mr-2 h-4 w-4" />Requests</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link to="/wallet"><Wallet className="mr-2 h-4 w-4" />Wallet</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link to="/profile"><UserIcon className="mr-2 h-4 w-4" />My Skills</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/dashboard">
+                  <LayoutDashboard className="mr-2 h-4 w-4" />
+                  Dashboard
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/matches">
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Find Matches
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/requests">
+                  <Inbox className="mr-2 h-4 w-4" />
+                  Requests
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/wallet">
+                  <Wallet className="mr-2 h-4 w-4" />
+                  Wallet
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/profile">
+                  <UserIcon className="mr-2 h-4 w-4" />
+                  My Skills
+                </Link>
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {isDemoMode() && <span className="rounded-full border border-primary/20 bg-primary/8 px-2.5 py-1 text-xs font-semibold text-primary">Demo mode</span>}
+          {isDemoMode() && (
+            <span className="rounded-full border border-primary/20 bg-primary/8 px-2.5 py-1 text-xs font-semibold text-primary">
+              Demo mode
+            </span>
+          )}
           {/* Notification Bell Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -123,7 +175,9 @@ export function AppHeader() {
               <DropdownMenuLabel className="font-semibold text-sm">Notifications</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {notifications.length === 0 ? (
-                <p className="py-4 text-center text-xs text-muted-foreground">No new notifications</p>
+                <p className="py-4 text-center text-xs text-muted-foreground">
+                  No new notifications
+                </p>
               ) : (
                 <div className="max-h-64 overflow-y-auto space-y-1">
                   {notifications.map((n) => (
@@ -135,7 +189,9 @@ export function AppHeader() {
                         if (n.link) navigate({ to: n.link });
                       }}
                       className={`rounded-lg p-2.5 text-xs transition cursor-pointer ${
-                        n.read ? "bg-card text-muted-foreground" : "bg-primary/10 text-foreground font-medium"
+                        n.read
+                          ? "bg-card text-muted-foreground"
+                          : "bg-primary/10 text-foreground font-medium"
                       }`}
                     >
                       <p className="font-semibold">{n.title}</p>
@@ -177,7 +233,9 @@ export function AppHeader() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel className="space-y-0.5">
-                <p className="truncate text-sm font-semibold">{profile?.full_name || "Your account"}</p>
+                <p className="truncate text-sm font-semibold">
+                  {profile?.full_name || "Your account"}
+                </p>
                 <p className="truncate text-xs font-normal text-muted-foreground">{user?.email}</p>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
@@ -212,7 +270,10 @@ export function AppHeader() {
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={signOut} className="text-destructive focus:text-destructive">
+              <DropdownMenuItem
+                onSelect={signOut}
+                className="text-destructive focus:text-destructive"
+              >
                 <LogOut className="mr-2 h-4 w-4" />
                 Sign out
               </DropdownMenuItem>

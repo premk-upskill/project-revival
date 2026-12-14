@@ -43,21 +43,26 @@ function WalletPage() {
             </CardDescription>
             <CardTitle className="flex items-center gap-3 font-display text-4xl font-bold text-foreground">
               <Coins className="h-8 w-8 text-primary" />
-              {profile?.to_credits ?? 5} <span className="text-xl font-medium text-muted-foreground">TO Credits</span>
+              {profile?.to_credits ?? 5}{" "}
+              <span className="text-xl font-medium text-muted-foreground">TO Credits</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap items-end justify-between gap-4 text-xs text-muted-foreground">
-            <p className="max-w-lg">Earn credits by teaching skills to others. Spend credits to learn skills without a reciprocal swap. One session costs or earns one credit.</p>
+            <p className="max-w-lg">
+              Earn credits by teaching skills to others. Spend credits to learn skills without a
+              reciprocal swap. One session costs or earns one credit.
+            </p>
             <p className="font-mono text-[11px]">Member · {profile?.id?.slice(0, 8) || "—"}</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs uppercase font-semibold">Welcome Gift</CardDescription>
+            <CardDescription className="text-xs uppercase font-semibold">
+              Welcome Gift
+            </CardDescription>
             <CardTitle className="flex items-center gap-2 text-2xl font-bold">
-              <Gift className="h-5 w-5 text-emerald-600" />
-              5 TO
+              <Gift className="h-5 w-5 text-emerald-600" />5 TO
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
@@ -92,11 +97,16 @@ function WalletPage() {
               {transactions.map((tx) => {
                 const isPositive = tx.amount > 0;
                 return (
-                  <div key={tx.id} className="flex items-center justify-between rounded-md px-2 py-3.5 transition-colors hover:bg-muted/50">
+                  <div
+                    key={tx.id}
+                    className="flex items-center justify-between rounded-md px-2 py-3.5 transition-colors hover:bg-muted/50"
+                  >
                     <div className="flex items-center gap-3">
                       <div
                         className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                          isPositive ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
+                          isPositive
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-rose-100 text-rose-700"
                         }`}
                       >
                         {isPositive ? (
@@ -106,7 +116,16 @@ function WalletPage() {
                         )}
                       </div>
                       <div>
-                        <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-foreground">{tx.description}</p><Badge variant="outline" className="text-[10px] font-medium">{tx.transaction_type === "welcome_bonus" ? "Welcome bonus" : isPositive ? "Earned" : "Spent"}</Badge></div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-foreground">{tx.description}</p>
+                          <Badge variant="outline" className="text-[10px] font-medium">
+                            {tx.transaction_type === "welcome_bonus"
+                              ? "Welcome bonus"
+                              : isPositive
+                                ? "Earned"
+                                : "Spent"}
+                          </Badge>
+                        </div>
                         <p className="text-xs text-muted-foreground">
                           {new Date(tx.created_at).toLocaleDateString(undefined, {
                             month: "short",
@@ -118,7 +137,10 @@ function WalletPage() {
                         </p>
                       </div>
                     </div>
-                    <Badge variant="outline" className={`text-sm font-bold ${isPositive ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "text-muted-foreground"}`}>
+                    <Badge
+                      variant="outline"
+                      className={`text-sm font-bold ${isPositive ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "text-muted-foreground"}`}
+                    >
                       {isPositive ? `+${tx.amount}` : tx.amount} TO
                     </Badge>
                   </div>

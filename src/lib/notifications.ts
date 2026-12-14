@@ -12,9 +12,10 @@ export interface NotificationItem {
 }
 
 export async function fetchMyNotifications(): Promise<NotificationItem[]> {
-  if (isDemoMode()) return readDemo().notifications.filter((n) => n.user_id === activeDemoPersona());
+  if (isDemoMode())
+    return readDemo().notifications.filter((n) => n.user_id === activeDemoPersona());
   const { data, error } = await supabase
-    .from("notifications" as any)
+    .from("notifications")
     .select("*")
     .order("created_at", { ascending: false })
     .limit(10);
@@ -26,6 +27,9 @@ export async function fetchMyNotifications(): Promise<NotificationItem[]> {
 }
 
 export async function markNotificationAsRead(id: string) {
-  if (isDemoMode()) { markDemoNotificationRead(id); return; }
-  await supabase.from("notifications" as any).update({ read: true }).eq("id", id);
+  if (isDemoMode()) {
+    markDemoNotificationRead(id);
+    return;
+  }
+  await supabase.from("notifications").update({ read: true }).eq("id", id);
 }

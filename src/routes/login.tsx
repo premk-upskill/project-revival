@@ -41,7 +41,11 @@ function LoginPage() {
     const fd = new FormData(e.currentTarget);
     const parsed = loginSchema.safeParse(Object.fromEntries(fd));
     if (!parsed.success) {
-      setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) as Errors);
+      setErrors(
+        Object.fromEntries(
+          parsed.error.issues.map((i) => [String(i.path[0]), i.message]),
+        ) as Errors,
+      );
       return;
     }
     setErrors({});
@@ -92,10 +96,27 @@ function LoginPage() {
             Testing or College Viva Evaluation?
           </p>
           <div className="grid grid-cols-2 gap-2">
-            {([["demo-learner", "Alex Morgan", "Learner"], ["demo-teacher", "Jamie Chen", "Teacher"]] as [PersonaId, string, string][]).map(([id, name, role]) => (
-              <Button key={id} type="button" variant="outline" className="border-primary/30 text-primary hover:bg-primary hover:text-white transition font-medium" disabled={busy || demoBusy} onClick={() => handleDemoLogin(id)}>
-                {demoBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4 text-primary" />}
-                {name}<span className="ml-1 text-xs opacity-75">{role}</span>
+            {(
+              [
+                ["demo-learner", "Alex Morgan", "Learner"],
+                ["demo-teacher", "Jamie Chen", "Teacher"],
+              ] as [PersonaId, string, string][]
+            ).map(([id, name, role]) => (
+              <Button
+                key={id}
+                type="button"
+                variant="outline"
+                className="border-primary/30 text-primary hover:bg-primary hover:text-white transition font-medium"
+                disabled={busy || demoBusy}
+                onClick={() => handleDemoLogin(id)}
+              >
+                {demoBusy ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="mr-2 h-4 w-4 text-primary" />
+                )}
+                {name}
+                <span className="ml-1 text-xs opacity-75">{role}</span>
               </Button>
             ))}
           </div>
@@ -135,10 +156,17 @@ function LoginPage() {
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </Button>
             </div>
-            {errors.password && <p id="password-error" className="text-xs text-destructive">{errors.password}</p>}
+            {errors.password && (
+              <p id="password-error" className="text-xs text-destructive">
+                {errors.password}
+              </p>
+            )}
           </div>
           {errors.form && (
-            <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <p
+              role="alert"
+              className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
               {errors.form}
             </p>
           )}

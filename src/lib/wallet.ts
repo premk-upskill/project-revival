@@ -23,9 +23,12 @@ export interface Review {
 }
 
 export async function fetchMyTransactions(): Promise<CreditTransaction[]> {
-  if (isDemoMode()) { const state = readDemo(); return state.transactions.filter((t) => t.user_id === state.profile.id); }
+  if (isDemoMode()) {
+    const state = readDemo();
+    return state.transactions.filter((t) => t.user_id === state.profile.id);
+  }
   const { data, error } = await supabase
-    .from("credit_transactions" as any)
+    .from("credit_transactions")
     .select("*")
     .order("created_at", { ascending: false });
   if (error) {
@@ -36,16 +39,22 @@ export async function fetchMyTransactions(): Promise<CreditTransaction[]> {
 }
 
 export function validateRating(rating: number): string | null {
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return "Rating must be between 1 and 5";
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5)
+    return "Rating must be between 1 and 5";
   return null;
 }
 
 /** Completes the session in one atomic database step (credit move + ledger + review + rating). */
-export async function submitReviewAndComplete(params: { requestId: string; rating: number; comment: string }) {
+export async function submitReviewAndComplete(params: {
+  requestId: string;
+  rating: number;
+  comment: string;
+}) {
   const err = validateRating(params.rating);
   if (err) throw new Error(err);
   if (isDemoMode()) {
-    completeDemoExchange(params.requestId, params.rating, params.comment); return;
+    completeDemoExchange(params.requestId, params.rating, params.comment);
+    return;
   }
   const { error } = await supabase.rpc("complete_exchange", {
     _request_id: params.requestId,

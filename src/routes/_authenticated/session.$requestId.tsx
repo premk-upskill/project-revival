@@ -21,14 +21,19 @@ function SessionPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data: requests = [], isLoading, error } = useQuery({
+  const {
+    data: requests = [],
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["requests", user?.id],
     queryFn: fetchMyRequests,
     enabled: !!user,
   });
 
   const request = requests.find((item) => item.id === requestId);
-  const isParticipant = !!user && !!request && (request.requester_id === user.id || request.provider_id === user.id);
+  const isParticipant =
+    !!user && !!request && (request.requester_id === user.id || request.provider_id === user.id);
 
   if (isLoading) {
     return (
@@ -45,9 +50,13 @@ function SessionPage() {
       <main className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-md flex-col items-center justify-center p-6 text-center">
         <h1 className="font-display text-2xl font-semibold">Session unavailable</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          {error ? "We could not load your exchange request." : "This session is available to its participants after the request is accepted."}
+          {error
+            ? "We could not load your exchange request."
+            : "This session is available to its participants after the request is accepted."}
         </p>
-        <Button asChild className="mt-5"><Link to="/requests">Return to requests</Link></Button>
+        <Button asChild className="mt-5">
+          <Link to="/requests">Return to requests</Link>
+        </Button>
       </main>
     );
   }

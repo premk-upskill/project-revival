@@ -88,7 +88,13 @@ export function RequestExchangeDialog({ match }: { match: MatchedUser }) {
   if (match.teachOptions.length === 0) return null;
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(null); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        setErr(null);
+      }}
+    >
       <DialogTrigger asChild>
         <Button size="sm" className="w-full sm:w-auto">
           Request Exchange <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
@@ -97,35 +103,76 @@ export function RequestExchangeDialog({ match }: { match: MatchedUser }) {
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Request an exchange with {match.fullName}</DialogTitle>
-          <DialogDescription>They'll be able to accept or decline from their Requests page.</DialogDescription>
+          <DialogDescription>
+            They'll be able to accept or decline from their Requests page.
+          </DialogDescription>
         </DialogHeader>
         <form
           className="space-y-4"
-          onSubmit={(e) => { e.preventDefault(); setErr(null); mutation.mutate(); }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setErr(null);
+            mutation.mutate();
+          }}
         >
           <div className="space-y-1.5">
             <Label htmlFor="skill">Skill you want to learn</Label>
-            <select id="skill" className={selectCls} value={skillId} onChange={(e) => setSkillId(e.target.value)}>
-              {match.teachOptions.map((s) => <option key={s.id} value={s.id}>{s.name}{s.isVerified ? " · Verified" : ""}</option>)}
+            <select
+              id="skill"
+              className={selectCls}
+              value={skillId}
+              onChange={(e) => setSkillId(e.target.value)}
+            >
+              {match.teachOptions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                  {s.isVerified ? " · Verified" : ""}
+                </option>
+              ))}
             </select>
           </div>
           <div className="space-y-1.5">
             <Label>Exchange type</Label>
             <div className="grid grid-cols-2 gap-2">
-              <Button type="button" variant={type === "reciprocal" ? "default" : "outline"} size="sm"
-                disabled={match.offerOptions.length === 0} onClick={() => setType("reciprocal")}>Skill swap</Button>
-              <Button type="button" variant={type === "credit" ? "default" : "outline"} size="sm"
-                onClick={() => setType("credit")}>Pay 1 TO Credit</Button>
+              <Button
+                type="button"
+                variant={type === "reciprocal" ? "default" : "outline"}
+                size="sm"
+                disabled={match.offerOptions.length === 0}
+                onClick={() => setType("reciprocal")}
+              >
+                Skill swap
+              </Button>
+              <Button
+                type="button"
+                variant={type === "credit" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setType("credit")}
+              >
+                Pay 1 TO Credit
+              </Button>
             </div>
             {type === "credit" && (
-              <p className="text-xs text-muted-foreground">You have {profile?.to_credits ?? 0} TO Credits. Credits move only after the session is completed.</p>
+              <p className="text-xs text-muted-foreground">
+                You have {profile?.to_credits ?? 0} TO Credits. Credits move only after the session
+                is completed.
+              </p>
             )}
           </div>
           {type === "reciprocal" && (
             <div className="space-y-1.5">
               <Label htmlFor="offer">Skill you teach in return</Label>
-              <select id="offer" className={selectCls} value={offeredId} onChange={(e) => setOfferedId(e.target.value)}>
-                {match.offerOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              <select
+                id="offer"
+                className={selectCls}
+                value={offeredId}
+                onChange={(e) => setOfferedId(e.target.value)}
+              >
+                {match.offerOptions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
               </select>
             </div>
           )}
@@ -164,33 +211,61 @@ export function RequestExchangeDialog({ match }: { match: MatchedUser }) {
                 <div className="relative">
                   <select
                     aria-label="Proposed time slot"
-                    className={cn(selectCls, "appearance-none pl-8 disabled:cursor-not-allowed disabled:opacity-50")}
+                    className={cn(
+                      selectCls,
+                      "appearance-none pl-8 disabled:cursor-not-allowed disabled:opacity-50",
+                    )}
                     value={selectedTime}
                     onChange={(e) => setSelectedTime(e.target.value)}
                     disabled={!selectedDate}
                   >
                     {TIME_SLOTS.map((slot) => (
-                      <option key={slot.value} value={slot.value}>{slot.label}</option>
+                      <option key={slot.value} value={slot.value}>
+                        {slot.label}
+                      </option>
                     ))}
                   </select>
                   <Clock className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 </div>
               </div>
-              {!selectedDate && <p className="text-xs text-muted-foreground">Select a day to propose a meeting time.</p>}
+              {!selectedDate && (
+                <p className="text-xs text-muted-foreground">
+                  Select a day to propose a meeting time.
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="dur">Duration</Label>
-              <select id="dur" className={selectCls} value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-                {[30, 60, 90, 120].map((d) => <option key={d} value={d}>{d} min</option>)}
+              <select
+                id="dur"
+                className={selectCls}
+                value={duration}
+                onChange={(e) => setDuration(Number(e.target.value))}
+              >
+                {[30, 60, 90, 120].map((d) => (
+                  <option key={d} value={d}>
+                    {d} min
+                  </option>
+                ))}
               </select>
             </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="msg">Message</Label>
-            <Textarea id="msg" maxLength={500} rows={3} value={message} onChange={(e) => setMessage(e.target.value)}
-              placeholder="Say hi and share what you'd like to learn..." />
+            <Textarea
+              id="msg"
+              maxLength={500}
+              rows={3}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Say hi and share what you'd like to learn..."
+            />
           </div>
-          {err && <p className="text-sm font-medium text-destructive" role="alert">{err}</p>}
+          {err && (
+            <p className="text-sm font-medium text-destructive" role="alert">
+              {err}
+            </p>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending ? "Sending..." : "Send request"}
