@@ -22,3 +22,9 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Video relay setup
+
+Direct WebRTC connections can fail when either participant is behind a restrictive NAT or firewall. The session room requests short-lived Cloudflare TURN credentials from the authenticated server function and keeps the TURN key on the server.
+
+To enable relay connections, create a TURN key in Cloudflare Realtime and add its key ID and secret to Lovable Cloud Secrets as `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`. Do not use `VITE_` variables for TURN secrets. After setting the secrets, redeploy the app. See [Cloudflare's TURN credential guide](https://developers.cloudflare.com/realtime/turn/generate-credentials/).

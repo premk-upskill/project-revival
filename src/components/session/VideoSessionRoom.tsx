@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft,
   AlertTriangle,
@@ -29,6 +30,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import type { ExchangeRequest } from "@/lib/exchanges";
+import { isDemoMode } from "@/lib/mock-data";
+import { getSessionIceServers } from "@/lib/turn-credentials.functions";
 
 interface VideoSessionRoomProps {
   request: ExchangeRequest;
@@ -136,30 +139,13 @@ function diagnoseMediaError(
   };
 }
 
-const configuredTurnUrls = (import.meta.env["VITE_TURN_URLS"] ?? "")
-  .split(",")
-  .map((url: string) => url.trim())
-  .filter(Boolean);
-const configuredTurnUsername = import.meta.env["VITE_TURN_USERNAME"];
-const configuredTurnCredential = import.meta.env["VITE_TURN_CREDENTIAL"];
-const TURN_ICE_SERVERS: RTCIceServer[] =
-  configuredTurnUrls.length && configuredTurnUsername && configuredTurnCredential
-    ? [
-        {
-          urls: configuredTurnUrls,
-          username: configuredTurnUsername,
-          credential: configuredTurnCredential,
-        },
-      ]
-    : [];
+const BASE_ICE_SERVERS: RTCIceServer[] = [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" },
+];
 
-const RTC_CONFIG: RTCConfiguration = {
-  iceServers: [
-    { urls: "stun:stun.l.google.com:19302" },
-    { urls: "stun:stun1.l.google.com:19302" },
-    { urls: "stun:stun.cloudflare.com:3478" },
-    ...TURN_ICE_SERVERS,
-  ],
+const RTC_CONFIG: Omit<RTCConfiguration, "iceServers"> = {
   iceCandidatePoolSize: 10,
 };
 
@@ -246,6 +232,7 @@ export function VideoSessionRoom({
   const userId = currentUserId ?? "";
   const partnerId = isProvider ? request.requester_id : request.provider_id;
   const isPolite = userId.localeCompare(partnerId) > 0;
+  const loadTurnIceServers = useServerFn(getSessionIceServers);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
@@ -318,6 +305,7 @@ export function VideoSessionRoom({
   useEffect(() => {
     let mounted = true;
     let subscribed = false;
+    let turnConfigured = false;
     let lastIceRestartAt = 0;
     let signalQueue = Promise.resolve();
     const localVideoElement = localVideoRef.current;
@@ -474,7 +462,29 @@ export function VideoSessionRoom({
       try {
         if (typeof RTCPeerConnection === "undefined")
           throw new Error("WebRTC is unavailable in this browser");
-        const pc = new RTCPeerConnection(RTC_CONFIG);
+        let relayIceServers: RTCIceServer[] = [];
+        if (!isDemoMode()) {
+          try {
+            const relay = await loadTurnIceServers({ data: { requestId: request.id } });
+            relayIceServers = relay.iceServers;
+            turnConfigured = relayIceServers.some((server) => {
+              const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
+              return urls.some((url) => url.startsWith("turn:") || url.startsWith("turns:"));
+            });
+            if (!turnConfigured && relay.error && mounted) setDeviceWarning(relay.error);
+          } catch (error) {
+            console.warn("Could not load TURN relay credentials", error);
+            if (mounted)
+              setDeviceWarning(
+                "TURN relay credentials are unavailable. Direct connections may fail on restricted networks.",
+              );
+          }
+        }
+        if (!mounted) return;
+        const pc = new RTCPeerConnection({
+          ...RTC_CONFIG,
+          iceServers: [...BASE_ICE_SERVERS, ...relayIceServers],
+        });
         peerConnectionRef.current = pc;
         pc.ontrack = (event) => {
           if (!mounted) return;
@@ -512,9 +522,9 @@ export function VideoSessionRoom({
             wasConnectedRef.current = true;
           } else if (state === "failed") {
             setPeerStatus("failed");
-            if (TURN_ICE_SERVERS.length === 0) {
+            if (!turnConfigured) {
               setDeviceWarning(
-                "No TURN relay is configured. Direct connections may fail across restrictive networks; configure valid TURN server URLs and credentials to enable relaying.",
+                "TURN relay is unavailable. Configure TURN_KEY_ID and TURN_KEY_API_TOKEN as server secrets to support restrictive networks.",
               );
             }
             restartIce(pc);
@@ -527,9 +537,9 @@ export function VideoSessionRoom({
         pc.oniceconnectionstatechange = () => {
           if (pc.iceConnectionState === "failed") {
             console.warn("[WebRTC] ICE connection failed; restarting ICE.");
-            if (TURN_ICE_SERVERS.length === 0) {
+            if (!turnConfigured) {
               setDeviceWarning(
-                "No TURN relay is configured. Direct connections may fail across restrictive networks; configure valid TURN server URLs and credentials to enable relaying.",
+                "TURN relay is unavailable. Configure TURN_KEY_ID and TURN_KEY_API_TOKEN as server secrets to support restrictive networks.",
               );
             }
             restartIce(pc);
@@ -664,7 +674,7 @@ export function VideoSessionRoom({
       if (remoteVideoElement) remoteVideoElement.srcObject = null;
       if (remoteAudioElement) remoteAudioElement.srcObject = null;
     };
-  }, [request.id, userId, partnerId, isPolite]);
+  }, [request.id, userId, partnerId, isPolite, loadTurnIceServers]);
 
   function reconnect() {
     const pc = peerConnectionRef.current;
