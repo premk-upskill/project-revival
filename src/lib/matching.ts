@@ -68,8 +68,10 @@ export async function fetchMatchesForUser(currentUserId: string): Promise<Matche
   const { data: otherRows, error: otherError } = await supabase.rpc("get_member_skills");
 
   if (otherError || !otherRows) return [];
+  const { data: verificationRows } = await supabase.rpc("get_member_skill_verifications");
+  const verificationBySkillId = new Map((verificationRows ?? []).map((row) => [row.user_skill_id, row.verification_status]));
   const otherSkillsData = otherRows.map((r) => ({
-      id: r.id, user_id: r.user_id, type: r.type, proficiency: r.proficiency, verification_status: (r as typeof r & { verification_status?: string }).verification_status,
+      id: r.id, user_id: r.user_id, type: r.type, proficiency: r.proficiency, verification_status: verificationBySkillId.get(r.id),
     skills: { id: r.skill_id, name: r.skill_name, category: r.skill_category },
   }));
 

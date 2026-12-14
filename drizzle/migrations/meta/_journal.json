@@ -15,6 +15,20 @@
       "when": 1797148110653,
       "tag": "0001_tighten_member_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797221008157,
+      "tag": "0002_skill_evidence_reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797221091517,
+      "tag": "0003_atomic_skill_review_workflow",
+      "breakpoints": true
     }
   ]
 }
