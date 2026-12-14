@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useProfile } from "@/lib/auth";
 import { fetchMasterSkills, fetchUserSkills, addUserSkill, removeUserSkill } from "@/lib/skills";
 import { isDemoMode, saveDemoProfile } from "@/lib/mock-data";
+import { AvatarUpload } from "@/components/profile/AvatarUpload";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
@@ -151,6 +152,7 @@ function ProfilePage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSaveProfile} className="space-y-4">
+              {user && <AvatarUpload userId={user.id} name={profile?.full_name ?? fullName} avatarUrl={profile?.avatar_url ?? null} />}
               <div>
                 <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Full Name</label>
                 <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required />

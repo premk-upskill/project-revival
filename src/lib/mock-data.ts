@@ -81,4 +81,4 @@ export function completeDemoExchange(requestId: string, rating: number, comment:
 export function markDemoNotificationRead(id: string) { const data = load(); data.notifications = data.notifications.map((n) => n.id === id ? { ...n, read: true } : n); localStorage.setItem(KEY, JSON.stringify(data)); window.dispatchEvent(new Event("tradeoff-demo-change")); }
 export const isDemoMode = () => typeof localStorage !== "undefined" && localStorage.getItem("tradeoff-demo-mode") === "on";
 export function demoProfiles() { const d = load(); return [d.profiles[TEACHER_ID], d.profiles[DEMO_ID]].map((p) => ({ ...p })); }
-export function saveDemoProfile(patch: Partial<Pick<Profile, "full_name" | "headline" | "bio">>) { const state = readDemo(); state.profile = { ...state.profile, ...patch }; writeDemo(state); }
+export function saveDemoProfile(patch: Partial<Pick<Profile, "full_name" | "headline" | "bio" | "avatar_url">>) { const state = readDemo(); state.profile = { ...state.profile, ...patch }; writeDemo(state); }
