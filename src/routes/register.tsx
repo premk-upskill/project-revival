@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Loader2, MailCheck } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ export const Route = createFileRoute("/register")({
       { name: "description", content: "Join TRADEOFF and get 5 welcome TO Credits to start learning." },
       { property: "og:title", content: "Create your account — TRADEOFF" },
       { property: "og:description", content: "Join TRADEOFF and get 5 welcome TO Credits to start learning." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: RegisterPage,
@@ -28,6 +30,23 @@ function RegisterPage() {
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setTimeout(() => setCooldown((seconds) => Math.max(0, seconds - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
+
+  async function resendConfirmation() {
+    if (!sentTo || busy || cooldown) return;
+    setBusy(true); setErrors({});
+    try {
+      const { error } = await supabase.auth.resend({ type: "signup", email: sentTo, options: { emailRedirectTo: authRedirectUrl() } });
+      if (error) { setErrors({ form: "We couldn't resend the email. Please wait a minute and try again." }); return; }
+      setCooldown(60); toast.success("Confirmation email requested. Check your inbox and spam folder.");
+    } catch { setErrors({ form: "We couldn't reach the email service. Please try again." }); }
+    finally { setBusy(false); }
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -39,6 +58,7 @@ function RegisterPage() {
     setErrors({});
     setBusy(true);
     const { email, password, fullName } = parsed.data;
+    try {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -60,6 +80,9 @@ function RegisterPage() {
       return;
     }
     setSentTo(email);
+    setCooldown(60);
+    } catch { setErrors({ form: "We couldn't create your account. Please try again." }); }
+    finally { setBusy(false); }
   }
 
   if (sentTo) {
@@ -71,8 +94,11 @@ function RegisterPage() {
       >
         <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
           <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-success" />
-          Click the link to activate your account. Your 5 welcome TO Credits are waiting.
+          Click the link to activate your account. Your 5 welcome TO Credits are waiting. Check your spam folder too.
         </div>
+        <Button type="button" variant="outline" className="mt-4 w-full" onClick={resendConfirmation} disabled={busy || cooldown > 0}>{busy ? "Sending…" : cooldown > 0 ? `Resend available in ${cooldown}s` : "Resend confirmation email"}</Button>
+        {errors.form && <p role="alert" className="mt-3 text-sm text-destructive">{errors.form}</p>}
+        <Button type="button" variant="ghost" className="mt-2 w-full" onClick={() => { setSentTo(null); setErrors({}); }}>Use a different email</Button>
       </AuthShell>
     );
   }

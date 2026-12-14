@@ -32,4 +32,6 @@ use the editor.
 - Auth: Lovable Cloud email/password; signed-in pages live under `src/routes/_authenticated/` (client-only gate redirects to /login). Why: session is in localStorage.
 - Profiles are created by a DB trigger on signup; credits/ratings/email are protected from client updates by a trigger. Why: wallet integrity.
 - Roles live only in `public.user_roles` checked via `has_role()`. Why: prevents privilege escalation.
-- Signup does not require email confirmation (auto-confirm on); register signs the user in directly. Why: owner chose no verification.
+- Signup requires email confirmation; callbacks use the public app address and validate the resulting user. Why: new members must confirm email before sign-in.
+- Teaching evidence is private; AI calls run only in authenticated server functions and review outcomes are server-written. Why: users cannot approve themselves or expose certificates.
+- AI verification means corroborated evidence review, not identity or issuer authentication; unverified teaching remains allowed. Why: AI cannot guarantee credentials or competence.

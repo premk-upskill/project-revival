@@ -16,6 +16,7 @@ export type UserSkill = {
   type: "teach" | "learn";
   proficiency: "beginner" | "intermediate" | "advanced";
   description: string | null;
+  verification_status?: string;
   skills: MasterSkill;
 };
 
@@ -51,16 +52,17 @@ export async function addUserSkill(params: {
     if (!skill) throw new Error("Choose a skill from the catalog");
     if (state.userSkills.some((s) => s.skill_id === params.skillId && s.type === params.type)) throw new Error("Skill already added");
     state.userSkills.push({ id: generateUUID(), user_id: params.userId, skill_id: params.skillId, type: params.type, proficiency: params.proficiency, description: params.description ?? null, skills: skill });
-    writeDemo(state); return;
+    writeDemo(state); return state.userSkills[state.userSkills.length - 1]?.id;
   }
-  const { error } = await supabase.from("user_skills").insert({
+  const { data, error } = await supabase.from("user_skills").insert({
     user_id: params.userId,
     skill_id: params.skillId,
     type: params.type,
     proficiency: params.proficiency,
     description: params.description || null,
-  });
+  }).select("id").single();
   if (error) throw error;
+  return data.id;
 }
 
 export async function removeUserSkill(userSkillId: string) {

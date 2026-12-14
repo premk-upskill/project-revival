@@ -266,6 +266,70 @@ export type Database = {
           },
         ]
       }
+      skill_verifications: {
+        Row: {
+          certificate_path: string | null
+          feedback: string
+          id: string
+          model: string | null
+          proof_links: string[]
+          proof_notes: string
+          run_id: string | null
+          score: number | null
+          skill_snapshot: Json | null
+          status: string
+          updated_at: string
+          user_id: string
+          user_skill_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          certificate_path?: string | null
+          feedback?: string
+          id?: string
+          model?: string | null
+          proof_links?: string[]
+          proof_notes?: string
+          run_id?: string | null
+          score?: number | null
+          skill_snapshot?: Json | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          user_skill_id: string
+        }
+        Update: {
+          certificate_path?: string | null
+          feedback?: string
+          id?: string
+          model?: string | null
+          proof_links?: string[]
+          proof_notes?: string
+          run_id?: string | null
+          score?: number | null
+          skill_snapshot?: Json | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          user_skill_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "skill_verifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "skill_verifications_user_skill_id_fkey"
+            columns: ["user_skill_id"]
+            isOneToOne: true
+            referencedRelation: "user_skills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       skills: {
         Row: {
           category: string
@@ -319,6 +383,7 @@ export type Database = {
           skill_id: string
           type: string
           user_id: string
+          verification_status: string
         }
         ComputedFields: never
         Insert: {
@@ -329,6 +394,7 @@ export type Database = {
           skill_id: string
           type: string
           user_id: string
+          verification_status?: string
         }
         Update: {
           created_at?: string
@@ -338,6 +404,7 @@ export type Database = {
           skill_id?: string
           type?: string
           user_id?: string
+          verification_status?: string
         }
         Relationships: [
           {
@@ -361,8 +428,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      begin_skill_verification: {
+        Args: {
+          _certificate_path: string
+          _links: string[]
+          _notes: string
+          _skill_id: string
+        }
+        Returns: string
+      }
       complete_exchange: {
         Args: { _comment: string; _rating: number; _request_id: string }
+        Returns: undefined
+      }
+      finish_skill_verification: {
+        Args: {
+          _feedback: string
+          _model: string
+          _run_id: string
+          _score: number
+          _skill_id: string
+          _status: string
+        }
         Returns: undefined
       }
       get_member_profiles: {
@@ -376,6 +463,13 @@ export type Database = {
           rating_avg: number
           rating_count: number
           to_credits: number
+        }[]
+      }
+      get_member_skill_verifications: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          user_skill_id: string
+          verification_status: string
         }[]
       }
       get_member_skills: {

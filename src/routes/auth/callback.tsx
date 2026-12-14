@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/auth/callback")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Verifying your email — TRADEOFF" }] }),
+  head: () => ({ meta: [{ title: "Verifying your email — TRADEOFF" }, { name: "description", content: "Confirm your TRADEOFF account email." }, { property: "og:title", content: "Confirm your email — TRADEOFF" }, { property: "og:description", content: "Confirm your TRADEOFF account email." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: AuthCallback,
 });
 
@@ -15,37 +15,39 @@ function AuthCallback() {
   const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
-    let done = false;
-    const finish = (ok: boolean, msg?: string) => {
-      if (done) return;
-      done = true;
-      if (ok) {
-        toast.success("Email verified! Welcome to TRADEOFF.");
-        navigate({ to: "/dashboard", replace: true });
-      } else {
-        setFailed(msg ?? "This verification link is invalid or has expired.");
+    let active = true;
+    async function confirm() {
+      try {
+        const url = new URL(window.location.href);
+        const hash = new URLSearchParams(url.hash.slice(1));
+        const errorDescription = url.searchParams.get("error_description") ?? hash.get("error_description");
+        if (errorDescription) throw new Error("This confirmation link has expired or is invalid. Request another from the signup page.");
+        const code = url.searchParams.get("code");
+        const tokenHash = url.searchParams.get("token_hash");
+        const type = url.searchParams.get("type");
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) throw error;
+        } else if (tokenHash) {
+          if (type !== "signup" && type !== "email") throw new Error("Unsupported confirmation link.");
+          const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+          if (error) throw error;
+        }
+        // getSession waits for the client's automatic hash-token processing.
+        await supabase.auth.getSession();
+        const { data, error } = await supabase.auth.getUser();
+        if (error || !data.user?.email_confirmed_at) throw new Error("This confirmation link is invalid or expired. Request another from the signup page.");
+        if (active) {
+          window.history.replaceState(null, "", "/auth/callback");
+          toast.success("Email verified! Welcome to TRADEOFF.");
+          navigate({ to: "/dashboard", replace: true });
+        }
+      } catch (error) {
+        if (active) setFailed(error instanceof Error ? error.message : "Email confirmation failed. Please request another link.");
       }
-    };
-    (async () => {
-      const url = new URL(window.location.href);
-      const hash = new URLSearchParams(url.hash.slice(1));
-      const errDesc = url.searchParams.get("error_description") ?? hash.get("error_description");
-      if (errDesc) return finish(false, errDesc);
-      const code = url.searchParams.get("code");
-      const tokenHash = url.searchParams.get("token_hash");
-      const type = url.searchParams.get("type");
-      if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (error) return finish(false, error.message);
-      } else if (tokenHash && type) {
-        const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: type as "signup" | "email" });
-        if (error) return finish(false, error.message);
-      }
-      const { data } = await supabase.auth.getSession();
-      if (data.session) return finish(true);
-      const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { if (s) { sub.subscription.unsubscribe(); finish(true); } });
-      setTimeout(() => { sub.subscription.unsubscribe(); finish(false); }, 6000);
-    })();
+    }
+    void confirm();
+    return () => { active = false; };
   }, [navigate]);
 
   return (
@@ -54,6 +56,7 @@ function AuthCallback() {
         <>
           <h1 className="text-2xl font-bold">Verification failed</h1>
           <p className="max-w-sm text-muted-foreground">{failed}</p>
+          <button className="font-semibold text-primary hover:underline" onClick={() => navigate({ to: "/register" })}>Request a new confirmation email</button>
           <button className="font-semibold text-primary hover:underline" onClick={() => navigate({ to: "/login", search: {} })}>Go to log in</button>
         </>
       ) : (

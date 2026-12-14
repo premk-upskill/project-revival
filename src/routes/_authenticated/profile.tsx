@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useProfile } from "@/lib/auth";
 import { fetchMasterSkills, fetchUserSkills, addUserSkill, removeUserSkill } from "@/lib/skills";
 import { isDemoMode, saveDemoProfile } from "@/lib/mock-data";
+import { SkillVerification } from "@/components/profile/SkillVerification";
 import { AvatarUpload } from "@/components/profile/AvatarUpload";
 
 export const Route = createFileRoute("/_authenticated/profile")({
@@ -22,6 +23,8 @@ export const Route = createFileRoute("/_authenticated/profile")({
       { name: "description", content: "Manage skills you teach and want to learn." },
       { property: "og:title", content: "My Profile & Skills — TRADEOFF" },
       { property: "og:description", content: "Manage skills you teach and want to learn." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ProfilePage,
@@ -37,6 +40,8 @@ function ProfilePage() {
   const [headline, setHeadline] = useState(profile?.headline || "");
   const [bio, setBio] = useState(profile?.bio || "");
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  const [newTeachingSkill, setNewTeachingSkill] = useState<string | undefined>();
 
   // Skill Addition State
   const [selectedSkillId, setSelectedSkillId] = useState("");
@@ -73,14 +78,15 @@ function ProfilePage() {
   const addSkillMutation = useMutation({
     mutationFn: async () => {
       if (!user || !selectedSkillId) return;
-      await addUserSkill({
+      return addUserSkill({
         userId: user.id,
         skillId: selectedSkillId,
         type: skillType,
         proficiency,
       });
     },
-    onSuccess: () => {
+    onSuccess: (id) => {
+      if (skillType === "teach") setNewTeachingSkill(id);
       queryClient.invalidateQueries({ queryKey: ["userSkills", user?.id] });
       setSelectedSkillId("");
       setSearch("");
@@ -255,6 +261,7 @@ function ProfilePage() {
                 </div>
               </div>
 
+              {skillType === "teach" && <p className="mt-4 text-sm text-muted-foreground">After adding a teaching skill, submit a certificate or public proof for AI review. You can still teach while your skill is unverified.</p>}
               <Button
                 onClick={() => addSkillMutation.mutate()}
                 disabled={!selectedSkillId || addSkillMutation.isPending}
@@ -283,7 +290,7 @@ function ProfilePage() {
                   teachSkills.map((s) => (
                     <div
                       key={s.id}
-                      className="flex items-center justify-between rounded-lg border border-border bg-card p-3 shadow-sm"
+                      className="rounded-lg border border-border bg-card p-3 shadow-sm"
                     >
                       <div>
                         <p className="text-sm font-semibold">{s.skills.name}</p>
@@ -299,6 +306,7 @@ function ProfilePage() {
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
+                      {user && <SkillVerification skillId={s.id} skillName={s.skills.name} userId={user.id} status={s.verification_status} initiallyOpen={newTeachingSkill === s.id} />}
                     </div>
                   ))
                 )}

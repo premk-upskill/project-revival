@@ -22,3 +22,8 @@
 - [ ] Two-account end-to-end check
 - [ ] Design-decisions page for viva (edge cases)
 
+
+## Current verification work
+- [ ] Enable signup confirmation, confirmation callback, and resend controls.
+- [ ] Add private teaching evidence submission and secure AI review.
+- [ ] Check review access rules, status changes, and signup screens.
