@@ -10,7 +10,8 @@ import {
   Calendar, 
   GraduationCap, 
   BookOpen, 
-  Filter
+  Filter,
+  BadgeCheck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -229,8 +230,8 @@ function MatchCard({ match }: { match: MatchedUser }) {
           <div className="mt-1.5 flex flex-wrap gap-1">
             {match.theyCanTeachYou.length > 0 ? (
               match.theyCanTeachYou.map((s) => (
-                <span key={s} className="rounded bg-primary/10 px-2 py-0.5 font-medium text-primary">
-                  {s}
+                <span key={s} className="inline-flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 font-medium text-primary">
+                  {s}{match.verifiedSkills.includes(s) && <BadgeCheck className="h-3.5 w-3.5 text-emerald-600" aria-label="Verified teaching skill" />}
                 </span>
               ))
             ) : (

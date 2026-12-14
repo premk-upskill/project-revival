@@ -24,7 +24,7 @@ function cleanState(): PersistedDemo {
   const profile = (id: PersonaId, full_name: string, email: string, headline: string, credits: number, rating_avg: number, rating_count: number) => ({ id, full_name, email, headline, bio: "", avatar_url: null, to_credits: credits, rating_avg, rating_count, availability: id === DEMO_ID ? "Flexible" : "Weekends", created_at: now, updated_at: now } as Profile);
   const alex = profile(DEMO_ID, "Alex Morgan", "alex@demo.tradeoff", "Frontend learner & design enthusiast", 5, 5, 2);
   const jamie = profile(TEACHER_ID, "Jamie Chen", "jamie@demo.tradeoff", "Full-stack developer", 8, 4.9, 18);
-  const skill = (id: string, user_id: PersonaId, skill_id: string, type: UserSkill["type"], proficiency: UserSkill["proficiency"]): UserSkill => ({ id, user_id, skill_id, type, proficiency, description: null, skills: masterSkills.find((s) => s.id === skill_id)! });
+  const skill = (id: string, user_id: PersonaId, skill_id: string, type: UserSkill["type"], proficiency: UserSkill["proficiency"]): UserSkill => ({ id, user_id, skill_id, type, proficiency, description: null, verification_status: user_id === TEACHER_ID && skill_id === "skill-react" && type === "teach" ? "verified" : "unverified", ai_feedback: null, ai_score: null, skills: masterSkills.find((s) => s.id === skill_id)! });
   const request = (id: string, status: ExchangeRequest["status"], created_at: string): ExchangeRequest => ({ id, requester_id: DEMO_ID, provider_id: TEACHER_ID, skill_id: "skill-react", offered_skill_id: null, exchange_type: "credit", message: "I'd love a one-hour React session.", proposed_at: null, duration_minutes: 60, status, created_at, skill: { name: "React" }, offered_skill: null, requester: { full_name: "Alex Morgan", avatar_url: null }, provider: { full_name: "Jamie Chen", avatar_url: null } });
   return {
     profiles: { [DEMO_ID]: alex, [TEACHER_ID]: jamie },
@@ -82,3 +82,8 @@ export function markDemoNotificationRead(id: string) { const data = load(); data
 export const isDemoMode = () => typeof localStorage !== "undefined" && localStorage.getItem("tradeoff-demo-mode") === "on";
 export function demoProfiles() { const d = load(); return [d.profiles[TEACHER_ID], d.profiles[DEMO_ID]].map((p) => ({ ...p })); }
 export function saveDemoProfile(patch: Partial<Pick<Profile, "full_name" | "headline" | "bio" | "avatar_url">>) { const state = readDemo(); state.profile = { ...state.profile, ...patch }; writeDemo(state); }
+export function saveDemoSkillVerification(skillId: string, patch: Pick<UserSkill, "verification_status" | "ai_feedback" | "ai_score">) {
+  const state = readDemo();
+  state.userSkills = state.userSkills.map((skill) => skill.id === skillId ? { ...skill, ...patch } : skill);
+  writeDemo(state);
+}

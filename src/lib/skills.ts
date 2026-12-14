@@ -16,6 +16,9 @@ export type UserSkill = {
   type: "teach" | "learn";
   proficiency: "beginner" | "intermediate" | "advanced";
   description: string | null;
+  verification_status?: "unverified" | "pending" | "verified" | "needs_evidence" | "error";
+  ai_feedback?: string | null;
+  ai_score?: number | null;
   skills: MasterSkill;
 };
 

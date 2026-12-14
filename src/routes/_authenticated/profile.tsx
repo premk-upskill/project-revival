@@ -14,6 +14,7 @@ import { useAuth, useProfile } from "@/lib/auth";
 import { fetchMasterSkills, fetchUserSkills, addUserSkill, removeUserSkill } from "@/lib/skills";
 import { isDemoMode, saveDemoProfile } from "@/lib/mock-data";
 import { AvatarUpload } from "@/components/profile/AvatarUpload";
+import { DemoSkillVerification } from "@/components/profile/DemoSkillVerification";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
@@ -290,6 +291,7 @@ function ProfilePage() {
                         <Badge variant="outline" className="mt-1 gap-1.5 text-[10px] capitalize">
                           <span className="flex gap-0.5" aria-label={`${s.proficiency} proficiency`}>{[0, 1, 2].map((dot) => <span key={dot} className={`h-1.5 w-1.5 rounded-full ${dot < (s.proficiency === "beginner" ? 1 : s.proficiency === "intermediate" ? 2 : 3) ? "bg-primary" : "bg-muted-foreground/25"}`} />)}</span>{s.proficiency}
                         </Badge>
+                        {isDemoMode() && user && <DemoSkillVerification skillId={s.id} userId={user.id} status={s.verification_status} />}
                       </div>
                       <Button
                         size="icon"

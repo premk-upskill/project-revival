@@ -106,7 +106,7 @@ export function RequestExchangeDialog({ match }: { match: MatchedUser }) {
           <div className="space-y-1.5">
             <Label htmlFor="skill">Skill you want to learn</Label>
             <select id="skill" className={selectCls} value={skillId} onChange={(e) => setSkillId(e.target.value)}>
-              {match.teachOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {match.teachOptions.map((s) => <option key={s.id} value={s.id}>{s.name}{s.isVerified ? " · Verified" : ""}</option>)}
             </select>
           </div>
           <div className="space-y-1.5">

@@ -13,9 +13,10 @@ export interface MatchedUser {
   matchScore: number;
   isReciprocal: boolean;
   theyCanTeachYou: string[];
+  verifiedSkills: string[];
   youCanTeachThem: string[];
   /** All skills this partner teaches (requestable) */
-  teachOptions: { id: string; name: string }[];
+  teachOptions: { id: string; name: string; isVerified?: boolean }[];
   /** Skills the current user teaches (offerable in a reciprocal swap) */
   offerOptions: { id: string; name: string }[];
   explanation: string;
@@ -26,6 +27,7 @@ interface RawUserSkill {
   user_id: string;
   type: "teach" | "learn";
   proficiency: string;
+  verification_status?: string;
   skills: {
     id: string;
     name: string;
@@ -37,7 +39,7 @@ export async function fetchMatchesForUser(currentUserId: string): Promise<Matche
   if (isDemoMode()) {
     const mine = readDemo().userSkills; const me = activeDemoPersona();
     return demoProfiles().filter((p) => p.id !== me).map((p) => {
-      const theirs = p.id === "demo-teacher" ? [{ id: "skill-react", name: "React" }, { id: "skill-typescript", name: "TypeScript" }] : [{ id: "skill-design", name: "Graphic Design" }];
+      const theirs = p.id === "demo-teacher" ? [{ id: "skill-react", name: "React", isVerified: true }, { id: "skill-typescript", name: "TypeScript", isVerified: false }] : [{ id: "skill-design", name: "Graphic Design", isVerified: false }];
       const wanted = p.id === "demo-teacher" ? ["Spanish"] : ["React"];
       const teachOptions = theirs.filter((s) => mine.some((m) => m.type === "learn" && m.skill_id === s.id));
       const reciprocal = teachOptions.length > 0 && mine.some((m) => m.type === "teach" && wanted.includes(m.skills.name));
@@ -46,7 +48,7 @@ export async function fetchMatchesForUser(currentUserId: string): Promise<Matche
       const youTeach = offerOptions;
       const names = (items: { name: string }[]) => items.map((s) => s.name);
       return { id: p.id, fullName: p.full_name, headline: p.headline, avatarUrl: null, ratingAvg: p.rating_avg, ratingCount: p.rating_count, toCredits: p.to_credits,
-        availability: p.availability, matchScore: reciprocal ? 96 : 82, isReciprocal: reciprocal, theyCanTeachYou: names(theirTeach), youCanTeachThem: names(youTeach),
+        availability: p.availability, matchScore: reciprocal ? 96 : 82, isReciprocal: reciprocal, theyCanTeachYou: names(theirTeach), verifiedSkills: theirTeach.filter((s) => s.isVerified).map((s) => s.name), youCanTeachThem: names(youTeach),
         teachOptions: theirTeach, offerOptions: mine.filter((s) => s.type === "teach").map((s) => ({ id: s.skill_id, name: s.skills.name })),
         explanation: reciprocal ? `You can teach ${youTeach[0]?.name ?? "a skill"}, which ${p.full_name} wants to learn, and they can teach you ${theirTeach[0]?.name ?? "a skill"}.` : `${p.full_name} can teach you ${theirTeach[0]?.name ?? "a skill"} in exchange for TO Credits.` };
     });
@@ -67,7 +69,7 @@ export async function fetchMatchesForUser(currentUserId: string): Promise<Matche
 
   if (otherError || !otherRows) return [];
   const otherSkillsData = otherRows.map((r) => ({
-    id: r.id, user_id: r.user_id, type: r.type, proficiency: r.proficiency,
+      id: r.id, user_id: r.user_id, type: r.type, proficiency: r.proficiency, verification_status: (r as typeof r & { verification_status?: string }).verification_status,
     skills: { id: r.skill_id, name: r.skill_name, category: r.skill_category },
   }));
 
@@ -173,8 +175,9 @@ export async function fetchMatchesForUser(currentUserId: string): Promise<Matche
       matchScore: Math.min(99, Math.max(50, finalScore)),
       isReciprocal,
       theyCanTeachYou,
+      verifiedSkills: candidateSkills.teach.filter((s) => s.verification_status === "verified").map((s) => s.skills.name),
       youCanTeachThem,
-      teachOptions: candidateSkills.teach.map((s) => ({ id: s.skills.id, name: s.skills.name })),
+      teachOptions: candidateSkills.teach.map((s) => ({ id: s.skills.id, name: s.skills.name, isVerified: s.verification_status === "verified" })),
       offerOptions: myTeachSkills.map((s) => ({ id: s.skills.id, name: s.skills.name })),
       explanation,
     });
